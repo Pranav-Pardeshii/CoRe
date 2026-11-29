@@ -39,6 +39,22 @@ def _sanitize_request_id(raw_value: str | None) -> str:
     return uuid.uuid4().hex
 
 
+def _extract_aws_trace_id(header_value: str | None) -> str:
+    """Extract the Root trace ID from an AWS ALB X-Amzn-Trace-Id header."""
+    if not header_value:
+        return ""
+    for segment in header_value.split(";"):
+        key, sep, value = segment.strip().partition("=")
+        if sep and key.strip().lower() == "root":
+            candidate = value.strip()
+            if _REQUEST_ID_RE.match(candidate):
+                return candidate
+    raw_candidate = header_value.strip()
+    if _REQUEST_ID_RE.match(raw_candidate):
+        return raw_candidate
+    return ""
+
+
 def _extract_trace_id(header_value: str | None) -> str:
     if not header_value:
         return ""
@@ -46,6 +62,14 @@ def _extract_trace_id(header_value: str | None) -> str:
     if _REQUEST_ID_RE.match(trace_part):
         return trace_part
     return ""
+
+
+def _resolve_trace_id(amzn_header: str | None, cloud_trace_header: str | None) -> str:
+    """Prefer AWS ALB X-Amzn-Trace-Id when valid, falling back to X-Cloud-Trace-Context."""
+    aws_trace = _extract_aws_trace_id(amzn_header)
+    if aws_trace:
+        return aws_trace
+    return _extract_trace_id(cloud_trace_header)
 
 
 def create_app(
@@ -95,7 +119,10 @@ def create_app(
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
         request_id = _sanitize_request_id(request.headers.get("X-Request-ID"))
-        trace_id = _extract_trace_id(request.headers.get("X-Cloud-Trace-Context"))
+        trace_id = _resolve_trace_id(
+            request.headers.get("X-Amzn-Trace-Id"),
+            request.headers.get("X-Cloud-Trace-Context"),
+        )
         req_token = set_request_id(request_id)
         trace_token = set_trace_id(trace_id)
         started_at = time.monotonic()

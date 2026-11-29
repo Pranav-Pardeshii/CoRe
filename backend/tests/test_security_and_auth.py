@@ -224,17 +224,18 @@ def test_auth_rate_limiter_enforces_ip_and_username_limits(test_settings: Settin
         )
         assert ip_blocked.status_code == 429
 
-        # (b) Per-username lockout across rotating client IPs
+        # (b) Per-username lockout across rotating client IPs & mixed casing
+        mixed_cases = ["Victim_User", "victim_user", "VICTIM_USER"]
         for idx in range(proxy_settings.AUTH_LOGIN_USERNAME_MAX_ATTEMPTS):
             resp = client.post(
                 "/auth/login",
-                data={"username": "victim_user", "password": "wrong"},
+                data={"username": mixed_cases[idx % len(mixed_cases)], "password": "wrong"},
                 headers={"X-Forwarded-For": f"203.0.113.{idx + 1}"},
             )
             assert resp.status_code == 401
         username_blocked = client.post(
             "/auth/login",
-            data={"username": "victim_user", "password": "wrong"},
+            data={"username": "ViCtIm_UsEr", "password": "wrong"},
             headers={"X-Forwarded-For": "203.0.113.200"},
         )
         assert username_blocked.status_code == 429

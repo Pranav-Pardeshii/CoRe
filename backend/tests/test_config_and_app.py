@@ -185,6 +185,28 @@ def test_logging_includes_request_id_and_headers_on_200_and_500(
         assert ok_resp.status_code == 200
         assert ok_resp.headers["X-Request-ID"] == "req-ok-123"
 
+        aws_resp = client.get(
+            "/health/live",
+            headers={
+                "X-Request-ID": "req-aws-789",
+                "X-Amzn-Trace-Id": (
+                    "Root=1-67498a1c-0f123456789abcdef01234567;Self=1-67498a1c-deadbeef"
+                ),
+                "X-Cloud-Trace-Context": "ignored-gcp-trace/1;o=1",
+            },
+        )
+        assert aws_resp.status_code == 200
+
+        bad_aws_resp = client.get(
+            "/health/live",
+            headers={
+                "X-Request-ID": "req-aws-bad",
+                "X-Amzn-Trace-Id": "Root=bad\r\ninjected",
+                "X-Cloud-Trace-Context": "fallback-trace-99/1;o=1",
+            },
+        )
+        assert bad_aws_resp.status_code == 200
+
         err_resp = client.get(
             "/_boom_headers",
             headers={"X-Request-ID": "req-err-456"},
@@ -207,7 +229,19 @@ def test_logging_includes_request_id_and_headers_on_200_and_500(
         if rec.get("logger") == "backend.app.main" and "status=" in str(rec.get("message", ""))
     ]
     assert any(
-        rec.get("request_id") == "req-ok-123" and "status=200" in str(rec.get("message"))
+        rec.get("request_id") == "req-ok-123"
+        and rec.get("trace_id") == "trace-abc"
+        and "status=200" in str(rec.get("message"))
+        and "timestamp" in rec
+        for rec in access_records
+    )
+    assert any(
+        rec.get("request_id") == "req-aws-789"
+        and rec.get("trace_id") == "1-67498a1c-0f123456789abcdef01234567"
+        for rec in access_records
+    )
+    assert any(
+        rec.get("request_id") == "req-aws-bad" and rec.get("trace_id") == "fallback-trace-99"
         for rec in access_records
     )
     assert any(
@@ -216,12 +250,13 @@ def test_logging_includes_request_id_and_headers_on_200_and_500(
     )
     assert all(rec.get("request_id") != "-" for rec in access_records)
 
-    # Verify JsonLogFormatter formats GCP trace with and without GCP_PROJECT_ID
+    # Verify JsonLogFormatter formats UTC timestamp + trace with and without GCP_PROJECT_ID
     record = logging.LogRecord("test", logging.INFO, "", 0, "hello", (), None)
     record.request_id = "req-1"
     record.trace_id = "abc123"
     plain_payload = json.loads(JsonLogFormatter().format(record))
     assert plain_payload["trace_id"] == "abc123"
+    assert str(plain_payload["timestamp"]).endswith("+00:00")
     assert "logging.googleapis.com/trace" not in plain_payload
 
     gcp_payload = json.loads(JsonLogFormatter(gcp_project_id="my-proj").format(record))
@@ -291,6 +326,8 @@ def test_sqlalchemy_and_unexpected_errors_return_sanitized_json_500(
     "bad_url",
     [
         "mysql+asyncmy://u:p@mysql-core.aivencloud.com:10944/core_test",
+        "mysql+asyncmy://u:p@core-mysql.abc123.ap-south-1.rds.amazonaws.com:3306/core_test",
+        "mysql+asyncmy://u:p@db.custom.amazonaws.com:3306/core_test",
         "mysql+asyncmy://u:p@prod-db.example.com:3306/core_test",
         "mysql+asyncmy://u:p@unknown-remote.example.com:3306/core_test",
         "mysql+pymysql://u:p@localhost:3306/core_test",

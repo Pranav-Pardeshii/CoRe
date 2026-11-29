@@ -5,6 +5,7 @@ from collections import OrderedDict, deque
 from fastapi import Depends, HTTPException, Request, status
 
 from backend.app.core.config import Settings, get_app_settings
+from backend.app.core.security import get_current_user_id
 
 _DEFAULT_MAX_TRACKED_KEYS = 10_000
 
@@ -80,6 +81,7 @@ class InMemoryRateLimiter:
 _auth_ip_rate_limiter = InMemoryRateLimiter()
 _auth_username_rate_limiter = InMemoryRateLimiter()
 _public_rate_limiter = InMemoryRateLimiter()
+_saved_list_rate_limiter = InMemoryRateLimiter()
 
 
 def get_auth_ip_rate_limiter() -> InMemoryRateLimiter:
@@ -94,6 +96,10 @@ def get_public_rate_limiter() -> InMemoryRateLimiter:
     return _public_rate_limiter
 
 
+def get_saved_list_rate_limiter() -> InMemoryRateLimiter:
+    return _saved_list_rate_limiter
+
+
 def get_auth_rate_limiter() -> InMemoryRateLimiter:
     """Alias for auth IP rate limiter."""
     return _auth_ip_rate_limiter
@@ -104,6 +110,7 @@ def reset_all_rate_limiters() -> None:
     _auth_ip_rate_limiter.reset()
     _auth_username_rate_limiter.reset()
     _public_rate_limiter.reset()
+    _saved_list_rate_limiter.reset()
 
 
 def _is_ip_trusted(ip_str: str, trusted_entries: list[str]) -> bool:
@@ -192,4 +199,23 @@ def enforce_public_rate_limit(
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Rate limit exceeded. Please try again later.",
+        )
+
+
+def enforce_saved_list_rate_limit(
+    request: Request,
+    user_id: int = Depends(get_current_user_id),
+    settings: Settings = Depends(get_app_settings),
+    limiter: InMemoryRateLimiter = Depends(get_saved_list_rate_limiter),
+) -> None:
+    """Reject excessive saved-list mutations/reads for a single authenticated user."""
+    allowed = limiter.check_and_record(
+        f"saved_list:{user_id}:{request.method}",
+        max_requests=settings.SAVED_LIST_RATE_LIMIT_MAX_REQUESTS,
+        window_seconds=settings.SAVED_LIST_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many saved-list requests. Please slow down and try again.",
         )

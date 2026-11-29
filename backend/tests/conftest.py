@@ -8,7 +8,13 @@ from backend.app.modules.catalog.repository import clear_catalog_cache
 from backend.app.modules.recommendations.repository import clear_recommendations_cache
 
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
-_FORBIDDEN_HOST_MARKERS = ("aivencloud.com", "prod", "production")
+_FORBIDDEN_HOST_MARKERS = (
+    "aivencloud.com",
+    "rds.amazonaws.com",
+    "amazonaws.com",
+    "prod",
+    "production",
+)
 
 
 def _allowed_remote_hosts() -> set[str]:

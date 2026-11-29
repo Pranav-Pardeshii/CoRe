@@ -142,6 +142,22 @@ class Settings(BaseSettings):
             "PUBLIC_RATE_LIMIT_WINDOW_SECONDS",
         ),
     )
+    SAVED_LIST_RATE_LIMIT_MAX_REQUESTS: int = Field(
+        default=60,
+        ge=1,
+        validation_alias=AliasChoices(
+            "CORE_SAVED_LIST_RATE_LIMIT_MAX_REQUESTS",
+            "SAVED_LIST_RATE_LIMIT_MAX_REQUESTS",
+        ),
+    )
+    SAVED_LIST_RATE_LIMIT_WINDOW_SECONDS: int = Field(
+        default=60,
+        ge=1,
+        validation_alias=AliasChoices(
+            "CORE_SAVED_LIST_RATE_LIMIT_WINDOW_SECONDS",
+            "SAVED_LIST_RATE_LIMIT_WINDOW_SECONDS",
+        ),
+    )
 
     RECOMMENDER_YEARS: list[int] | None = Field(
         default=None,

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.rate_limit import enforce_saved_list_rate_limit
 from backend.app.core.security import get_current_user_id
 from backend.app.infrastructure.database.session import get_db_session
 from backend.app.modules.saved_lists.schemas import (
@@ -11,7 +12,11 @@ from backend.app.modules.saved_lists.schemas import (
 )
 from backend.app.modules.saved_lists.service import SavedListService
 
-router = APIRouter(prefix="/saved-lists", tags=["Saved List"])
+router = APIRouter(
+    prefix="/saved-lists",
+    tags=["Saved List"],
+    dependencies=[Depends(enforce_saved_list_rate_limit)],
+)
 _saved_list_service = SavedListService()
 
 

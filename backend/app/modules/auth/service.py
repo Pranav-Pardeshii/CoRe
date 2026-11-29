@@ -55,7 +55,7 @@ class AuthService:
         limiter: InMemoryRateLimiter | None = None,
     ) -> TokenResponse:
         normalized_username = username.strip()
-        throttle_key = f"login_user:{normalized_username}"
+        throttle_key = f"login_user:{normalized_username.lower()}"
 
         if limiter is not None and not limiter.is_allowed(
             throttle_key,

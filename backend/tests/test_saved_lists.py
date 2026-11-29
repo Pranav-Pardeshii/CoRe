@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from backend.app.core.config import Settings
 from backend.app.core.exceptions import AppError, ConflictError, NotFoundError, UnauthorizedError
+from backend.app.core.rate_limit import InMemoryRateLimiter, get_saved_list_rate_limiter
 from backend.app.core.security import create_access_token
 from backend.app.infrastructure.database.session import get_db_session
 from backend.app.main import create_app
@@ -120,7 +121,7 @@ async def test_saved_list_reorder_uses_bulk_update_and_validates_membership() ->
     # Exact permutation succeeds with a single bulk update
     session.reset_mock()
     res = await service.reorder(session, user_id=5, ordered_list=[2, 1])
-    assert res.message == "Bingo! list reordered successfully!"
+    assert res.message == "Saved list reordered successfully."
     repo.bulk_update_sort_orders.assert_awaited_once_with(
         session,
         user_id=5,
@@ -199,3 +200,39 @@ async def test_saved_list_repository_list_items_maps_codes() -> None:
             branch_name="Civil Engineering",
         )
     ]
+
+
+def test_saved_list_rate_limit_enforces_per_user_budget(test_settings: Settings) -> None:
+    limited_settings = test_settings.model_copy(
+        update={"SAVED_LIST_RATE_LIMIT_MAX_REQUESTS": 3, "SAVED_LIST_RATE_LIMIT_WINDOW_SECONDS": 60}
+    )
+    app = create_app(
+        settings=limited_settings,
+        database_url_override="mysql+asyncmy://u:p@localhost:3306/core_test",
+    )
+    mock_session = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.all.return_value = []
+    mock_session.execute.return_value = mock_result
+
+    async def override_db():
+        yield mock_session
+
+    saved_list_limiter = InMemoryRateLimiter()
+    app.dependency_overrides[get_db_session] = override_db
+    app.dependency_overrides[get_saved_list_rate_limiter] = lambda: saved_list_limiter
+
+    user_token = create_access_token({"sub": "11"}, secret_key=limited_settings.SECRET_KEY)
+    other_token = create_access_token({"sub": "12"}, secret_key=limited_settings.SECRET_KEY)
+
+    with TestClient(app) as client:
+        for _ in range(3):
+            resp = client.get("/saved-lists/", headers={"Authorization": f"Bearer {user_token}"})
+            assert resp.status_code == 200
+
+        blocked = client.get("/saved-lists/", headers={"Authorization": f"Bearer {user_token}"})
+        assert blocked.status_code == 429
+
+        # Separate user still has an independent budget
+        other_resp = client.get("/saved-lists/", headers={"Authorization": f"Bearer {other_token}"})
+        assert other_resp.status_code == 200

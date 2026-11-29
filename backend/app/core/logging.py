@@ -2,6 +2,7 @@ import json
 import logging
 import sys
 from contextvars import ContextVar, Token
+from datetime import UTC, datetime
 
 _request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
 _trace_ctx: ContextVar[str] = ContextVar("trace_id", default="")
@@ -57,6 +58,7 @@ class JsonLogFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload: dict[str, object] = {
+            "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
             "severity": record.levelname,
             "message": record.getMessage(),
             "logger": record.name,

@@ -46,7 +46,7 @@ class SavedListService:
     ) -> SavedListMessageResponse:
         branch_info = await self._catalog_repository.get_branch_with_college(session, branch_code)
         if branch_info is None:
-            raise AppError("Invalid college_code or branch_code!", status_code=400)
+            raise AppError("Invalid branch code.", status_code=400)
 
         try:
             user_exists = await self._repository.lock_user_for_update(session, user_id)
@@ -78,7 +78,7 @@ class SavedListService:
         except IntegrityError as exc:
             await session.rollback()
             if _is_duplicate_entry_error(exc):
-                raise ConflictError("You already saved this Item") from exc
+                raise ConflictError("Item is already in your saved list.") from exc
             raise AppError("Unable to save item due to data constraint.", status_code=400) from exc
         except AppError:
             raise
@@ -108,7 +108,7 @@ class SavedListService:
             )
             if deleted_count == 0:
                 await session.rollback()
-                raise NotFoundError("Item not found!")
+                raise NotFoundError("Saved item not found.")
             await session.commit()
         except AppError:
             raise
@@ -126,7 +126,7 @@ class SavedListService:
         ordered_list: list[int],
     ) -> SavedListMessageResponse:
         if len(ordered_list) != len(set(ordered_list)):
-            raise AppError("Invalid Input!", status_code=400)
+            raise AppError("Invalid reorder payload.", status_code=400)
 
         try:
             user_exists = await self._repository.lock_user_for_update(session, user_id)
@@ -137,7 +137,7 @@ class SavedListService:
             owned_ids = await self._repository.get_owned_ids_for_update(session, user_id)
             if set(ordered_list) != owned_ids:
                 await session.rollback()
-                raise AppError("Invalid Input!", status_code=400)
+                raise AppError("Invalid reorder payload.", status_code=400)
 
             await self._repository.bulk_update_sort_orders(
                 session,
@@ -151,7 +151,7 @@ class SavedListService:
             await session.rollback()
             raise
 
-        return SavedListMessageResponse(message="Bingo! list reordered successfully!")
+        return SavedListMessageResponse(message="Saved list reordered successfully.")
 
     async def get_saved_list(
         self,
