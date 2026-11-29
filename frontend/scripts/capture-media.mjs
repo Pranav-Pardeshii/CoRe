@@ -47,55 +47,25 @@ async function waitForTrendsChart(page) {
   const dialog = page.getByRole("dialog");
   await dialog.waitFor({ state: "visible", timeout: 15_000 });
   await dialog.locator('[aria-busy="true"]').waitFor({ state: "detached", timeout: 15_000 }).catch(() => {});
-  await dialog.locator("svg.recharts-surface").first().waitFor({ state: "visible", timeout: 15_000 });
+  await dialog.locator('svg[role="img"]').first().waitFor({ state: "visible", timeout: 15_000 });
   await dialog.locator("table tbody tr").first().waitFor({ state: "visible", timeout: 15_000 });
-  // Wait for Recharts default 1500ms line-draw animation to finish so all round dots render cleanly
-  await page.waitForTimeout(1900);
+  await page.waitForTimeout(350);
 }
 
-function buildGifFromFrames(frames, tempDir, gifPath) {
-  const concatFile = path.join(tempDir, "frames.txt");
-  const lines = [];
-  for (const frame of frames) {
-    const safePath = frame.path.replace(/\\/g, "/");
-    lines.push(`file '${safePath}'`);
-    lines.push(`duration ${frame.duration}`);
-  }
-  // ffmpeg concat demuxer requires repeating the last file without duration
-  const lastPath = frames[frames.length - 1].path.replace(/\\/g, "/");
-  lines.push(`file '${lastPath}'`);
-  fs.writeFileSync(concatFile, lines.join("\n"), "utf8");
-
+function buildGifFromVideo(videoPath, tempDir, gifPath) {
   const palettePath = path.join(tempDir, "_palette.png");
-  const widths = [1280, 1080, 960];
+  const widths = [1080, 960, 840];
 
   for (const width of widths) {
-    const vfPalette = `scale=${width}:-1:flags=lanczos,palettegen=max_colors=128:stats_mode=diff`;
-    const vfUse = `scale=${width}:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle`;
+    const vfPalette = `fps=10,scale=${width}:-1:flags=lanczos,palettegen=max_colors=128:stats_mode=diff`;
+    const vfUse = `fps=10,scale=${width}:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle`;
 
+    execFileSync("ffmpeg", ["-y", "-i", videoPath, "-vf", vfPalette, palettePath], {
+      stdio: "ignore",
+    });
     execFileSync(
       "ffmpeg",
-      ["-y", "-f", "concat", "-safe", "0", "-i", concatFile, "-vf", vfPalette, palettePath],
-      { stdio: "ignore" },
-    );
-    execFileSync(
-      "ffmpeg",
-      [
-        "-y",
-        "-f",
-        "concat",
-        "-safe",
-        "0",
-        "-i",
-        concatFile,
-        "-i",
-        palettePath,
-        "-lavfi",
-        vfUse,
-        "-loop",
-        "0",
-        gifPath,
-      ],
+      ["-y", "-i", videoPath, "-i", palettePath, "-lavfi", vfUse, "-loop", "0", gifPath],
       { stdio: "ignore" },
     );
 
@@ -127,8 +97,21 @@ async function main() {
     await page.screenshot({ path: path.join(ASSETS_DIR, "explorer-desktop.png") });
     console.log("Captured explorer-desktop.png");
 
-    // 2. Save 5 distinct colleges as guest (exact "Save" match so Saved #N isn't toggled off)
+    // 2. Side-by-Side Compare Drawer (1440x900)
     const tableBody = page.locator("section[aria-label='Eligible colleges'] table tbody");
+    const compareButtons = tableBody.getByRole("button", { name: "Compare", exact: true });
+    await compareButtons.nth(0).click();
+    await page.waitForTimeout(200);
+    await compareButtons.nth(0).click();
+    await page.waitForTimeout(250);
+    await page.getByRole("button", { name: /Compare Side-by-Side/i }).click();
+    await waitForTrendsChart(page);
+    await page.screenshot({ path: path.join(ASSETS_DIR, "compare-drawer.png") });
+    console.log("Captured compare-drawer.png");
+    await page.getByRole("button", { name: /Close comparison/i }).click();
+    await page.waitForTimeout(250);
+
+    // 3. Save 5 distinct colleges as guest (exact "Save" match so Saved #N isn't toggled off)
     for (let i = 0; i < 5; i += 1) {
       await tableBody.getByRole("button", { name: "Save", exact: true }).first().click();
       await page.waitForTimeout(150);
@@ -143,13 +126,13 @@ async function main() {
     console.log("Captured shortlist-desktop.png");
     await desktopCtx.close();
 
-    // 3. Trends Drawer (1440x900) on a rich 4-year x 4-round college (WCE Sangli Electrical, 13 nodes)
+    // 4. Trends Drawer (1440x900) on a rich 4-year x 4-round college (WCE Sangli Electrical, 13 nodes)
     const trendsCtx = await browser.newContext({
       viewport: { width: 1440, height: 900 },
     });
     const trendsPage = await trendsCtx.newPage();
     await trendsPage.goto(
-      `${BASE_URL}/?percentile=98.5000000&category=GOPENS&branch=All&division=All&page=1&page_size=10`,
+      `${BASE_URL}/?percentile=98.5000000&category=GOPENS&branch=All&division=All&page=1&page_size=20`,
       { waitUntil: "networkidle" },
     );
     await waitForExplorerLoaded(trendsPage, false);
@@ -162,7 +145,7 @@ async function main() {
     console.log("Captured trends-drawer.png");
     await trendsCtx.close();
 
-    // 4. Mobile Explorer (390x844, 2x scale) — scroll cleanly to Results Ledger without clipping FilterBar
+    // 5. Mobile Explorer (390x844, 2x scale) — scroll cleanly to Results Ledger without clipping FilterBar
     const mobileCtx = await browser.newContext({
       viewport: { width: 390, height: 844 },
       deviceScaleFactor: 2,
@@ -185,94 +168,82 @@ async function main() {
     console.log("Captured explorer-mobile.png");
     await mobileCtx.close();
 
-    // 5. Demo GIF (1280x720) from crisp step keyframes via system ffmpeg
-    const tempFramesDir = path.join(ASSETS_DIR, "_tmp_frames");
-    fs.rmSync(tempFramesDir, { recursive: true, force: true });
-    fs.mkdirSync(tempFramesDir, { recursive: true });
+    // 6. Smooth 10 FPS Demo GIF (1280x720) recorded natively via Playwright recordVideo + ffmpeg
+    const tempVideoDir = path.join(ASSETS_DIR, "_tmp_video");
+    fs.rmSync(tempVideoDir, { recursive: true, force: true });
+    fs.mkdirSync(tempVideoDir, { recursive: true });
 
     const gifCtx = await browser.newContext({
       viewport: { width: 1280, height: 720 },
+      recordVideo: { dir: tempVideoDir, size: { width: 1280, height: 720 } },
     });
     const gPage = await gifCtx.newPage();
-    const frames = [];
-    let frameIdx = 0;
-
-    async function snap(durationSec) {
-      frameIdx += 1;
-      const framePath = path.join(tempFramesDir, `frame-${String(frameIdx).padStart(2, "0")}.png`);
-      await gPage.screenshot({ path: framePath });
-      frames.push({ path: framePath, duration: durationSec });
-    }
 
     await gPage.goto(
       `${BASE_URL}/?percentile=98.5000000&category=GOPENS&branch=All&division=All&page=1&page_size=10`,
       { waitUntil: "networkidle" },
     );
     await waitForExplorerLoaded(gPage, false);
-    await snap(1.6);
+    await gPage.waitForTimeout(1000);
 
-    // Filter Seat Category -> EWS
-    await gPage.getByRole("button", { name: /Seat Category/i }).click();
-    await gPage.waitForTimeout(200);
-    await gPage.getByPlaceholder("Search code (GOPENS, LOBCH) or name…").fill("EWS");
-    await gPage.waitForTimeout(250);
-    await snap(1.0);
-    await gPage.getByRole("option", { name: /EWS/i }).first().click();
+    // Filter Institute Type -> Autonomous
+    await gPage.getByLabel("Institute Type").selectOption("Autonomous");
+    await gPage.waitForTimeout(450);
     await gPage.getByRole("button", { name: /Find Colleges/i }).click();
     await waitForExplorerLoaded(gPage, false);
-    await snap(1.4);
+    await gPage.waitForTimeout(1000);
 
-    // Switch back to GOPENS & open Cutoff History on rich 4-year x 4-round WCE Sangli Electrical (0600729310)
-    await gPage.goto(
-      `${BASE_URL}/?percentile=98.5000000&category=GOPENS&branch=All&division=All&page=1&page_size=10`,
-      { waitUntil: "networkidle" },
-    );
-    await waitForExplorerLoaded(gPage, false);
-    await gPage
-      .locator("section[aria-label='Eligible colleges'] table tbody tr", { hasText: "0600729310" })
-      .getByRole("button", { name: "Cutoff History", exact: true })
-      .click();
+    // Select 2 colleges to compare side-by-side
+    const gTableBody = gPage.locator("section[aria-label='Eligible colleges'] table tbody");
+    await gTableBody.getByRole("button", { name: "Compare", exact: true }).nth(0).click();
+    await gPage.waitForTimeout(450);
+    await gTableBody.getByRole("button", { name: "Compare", exact: true }).nth(0).click();
+    await gPage.waitForTimeout(600);
+    await gPage.getByRole("button", { name: /Compare Side-by-Side/i }).click();
     await waitForTrendsChart(gPage);
-    await snap(2.2);
-
-    await gPage.getByRole("dialog").getByRole("button", { name: /Close/i }).click();
-    await gPage.waitForTimeout(250);
+    await gPage.waitForTimeout(1800);
+    await gPage.getByRole("button", { name: /Close comparison/i }).click();
+    await gPage.waitForTimeout(450);
 
     // Save 3 colleges from Explorer results
-
-    const gTableBody = gPage.locator("section[aria-label='Eligible colleges'] table tbody");
     for (let i = 0; i < 3; i += 1) {
       await gTableBody.getByRole("button", { name: "Save", exact: true }).first().click();
-      await gPage.waitForTimeout(200);
-      await snap(0.7);
+      await gPage.waitForTimeout(450);
     }
 
-    // Open My Shortlist & reorder
+    // Open My Shortlist & reorder using quick-jump Position #3 -> #1
     await gPage.getByRole("button", { name: /My Shortlist/i }).click();
     await gPage.locator("section[aria-label='My CAP Option Form Shortlist'] ol li").first().waitFor({
       state: "visible",
       timeout: 10_000,
     });
-    await gPage.waitForTimeout(250);
-    await snap(1.4);
+    await gPage.waitForTimeout(900);
 
-    const moveUpBtns = gPage.locator(
-      "section[aria-label='My CAP Option Form Shortlist'] button[aria-label$='up']",
+    await gPage
+      .locator("section[aria-label='My CAP Option Form Shortlist']")
+      .getByRole("button", { name: /Preference #3/i })
+      .click();
+    await gPage.waitForTimeout(400);
+    const jumpInput = gPage.locator(
+      "section[aria-label='My CAP Option Form Shortlist'] input[type='number']",
     );
-    if ((await moveUpBtns.count()) > 1) {
-      await moveUpBtns.nth(1).click();
-      await gPage.waitForTimeout(300);
-      await snap(2.0);
-    }
+    await jumpInput.fill("1");
+    await gPage.waitForTimeout(400);
+    await gPage
+      .locator("section[aria-label='My CAP Option Form Shortlist']")
+      .getByRole("button", { name: "Go", exact: true })
+      .click();
+    await gPage.waitForTimeout(1500);
 
+    const videoFile = await gPage.video().path();
     await gifCtx.close();
 
     try {
       const gifPath = path.join(ASSETS_DIR, "demo.gif");
-      const gifBytes = buildGifFromFrames(frames, tempFramesDir, gifPath);
+      const gifBytes = buildGifFromVideo(videoFile, tempVideoDir, gifPath);
       console.log(`Generated demo.gif (${(gifBytes / (1024 * 1024)).toFixed(2)} MB)`);
     } finally {
-      fs.rmSync(tempFramesDir, { recursive: true, force: true });
+      fs.rmSync(tempVideoDir, { recursive: true, force: true });
     }
   } finally {
     fs.rmSync(path.join(ASSETS_DIR, "_tmp_video"), { recursive: true, force: true });

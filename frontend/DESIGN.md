@@ -80,18 +80,21 @@ Loaded via **Google Fonts CDN** in [`frontend/index.html`](index.html) (`preconn
   - Left: `CoRe` masthead mark + `MHT-CET Engineering Explorer` subtitle.
   - Right: Segmented view switcher (`Explorer` | `My Shortlist` with live `savedCount` badge whenever `savedCount > 0`) + account control (`Sign in` or `@username` + `Sign out`).
 - **Explorer Tab (`FilterBar.tsx` + `CollegeResults.tsx`):**
-  - **Filter Strip:** 7-decimal `inputMode="decimal"` percentile input, searchable `SearchableSelect` comboboxes for Seat Category (showing `CODE — Plain English`) and Engineering Branch, Maharashtra Division selector, and `Find Colleges` primary button (`min-h-[44px]`).
-  - **Desktop Table (`>= md`):** Hairline-divided rows showing `Code`, `College & Branch`, `Min Cutoff`, `Max Cutoff`, `Margin` badge, and `Cutoff History` + `Save` / `Saved #N` actions.
+  - **Filter Strip:** `inputMode="decimal"` percentile input, searchable `SearchableSelect` comboboxes (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape` keyboard support) for Seat Category (`CODE — Plain English`) and Engineering Branch, Maharashtra Division selector, Institute Type attribute selector, Sort Results selector, College / Choice Code search input, and `Find Colleges` primary button (`min-h-[44px]`).
+  - **Desktop Table (`>= md`):** Hairline-divided rows showing `Code`, `College & Branch` (with subtle Institution Status badge, Division, and `Rank #best – #closing` merit range), `Min Cutoff`, `Max Cutoff`, `Margin` badge, and `Compare`, `Cutoff History` + `Save` / `Saved #N` actions.
   - **Mobile Stacked Cards (`< md`):** Touch-friendly stacked ledger cards with 2-column cutoff readouts and `44px`-tall action buttons.
   - **Pagination Footer:** `Previous`, `Page X of Y`, `Next`, plus `Per page` (`10 / 20 / 30`) selector.
+- **Sticky Comparison Tray & Side-by-Side Comparison Drawer (`CompareDrawer.tsx`):**
+  - Selecting 2–3 choices enables `Compare Side-by-Side` in a sticky bottom tray, opening a drawer with parallel historical queries, Year & Seat Level selectors, an overlaid `<CutoffLineChart />` SVG series graph, a side-by-side comparison matrix (Cutoffs, Merit Rank range, Status, Margin), and 1-click Save actions.
 - **Cutoff History Slide-Over Drawer (`TrendsSheet.tsx`):**
   - Triggered from `Cutoff History` on any row without losing scroll position.
-  - Seat-level segmented tabs (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`), **Recharts** `ResponsiveContainer` + `LineChart` with `ReferenceLine` for the user's percentile, clamped Y-axis `[max(0, min - 1), min(100, max + 1)]`, and a compact 7-decimal exact-value table below.
+  - Seat-level segmented tabs (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`), custom zero-dependency accessible SVG `<CutoffLineChart />` (`viewBox="0 0 560 240"`, distinct marker shapes + strokes + horizontal reference line for the user's percentile, clamped Y-axis `[max(0, min - 1), min(100, max + 1)]`, keyboard/hover/tap tooltips), and a compact exact-value table below.
 - **My Shortlist Tab (`ShortlistView.tsx`):**
   - **Zero-Login-Wall Draft Mode:** Guests immediately manage their local Option Form with a subtle non-blocking sync banner (`"Saved on this device only. Sign in to sync your Option Form across devices."`).
   - **Authenticated Draft Import Banner:** When signed in with local draft items present, shows a calm top banner with `Import into account` and `Discard local draft`.
-  - **Ordered List:** Priority badge (`#1`, `#2`, ...), 10-digit DTE Choice Code (`Choice Code: XXXXXXXXXX`), College Name, Branch Name, `@dnd-kit` drag handle, `Move Up` / `Move Down` buttons (`disabled` while reordering), and `Remove` button.
+  - **Ordered List:** Interactive priority badge (`#1`, `#2`, ... clicking opens an inline `Move to Position #N` quick-jump editor), 10-digit DTE Choice Code (`Choice Code: XXXXXXXXXX`), College Name, Branch Name, `@dnd-kit` drag handle, `Move Up` / `Move Down` buttons (`disabled` while reordering), and `Remove` button.
   - **Export & Print:** `Download Option Form (CSV)` (including `Choice Code` and formula-injection escaping) and `Print` (`@media print` A4 portrait checklist).
+  - **Fault Isolation (`ErrorBoundary.tsx`):** Root React `ErrorBoundary` wrapping `<QueryClientProvider>` so unexpected client render errors show a calm recovery card with zero stack-trace jargon.
 
 ---
 

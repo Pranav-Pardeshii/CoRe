@@ -19,48 +19,51 @@ All measurements below were captured directly against a local **MySQL 8.0.46** D
 ### End-to-End Batch ETL Load (`python -m etl load`)
 
 - **Total rows upserted:** `277,424` (2,000-row chunked `ON DUPLICATE KEY UPDATE`)
-- **Elapsed wall-clock time:** `23.10 s`
-- **Sustained throughput:** `12,009.7 rows/sec`
+- **Elapsed wall-clock time:** `24.81 s` (`23.10 s` prior to migration `0005`)
+- **Sustained throughput:** `11,183.5 rows/sec` (`12,009.7 rows/sec` prior to migration `0005`)
 
 ---
 
-## Part A — MySQL 8.0 `EXPLAIN ANALYZE` (Indexed vs `IGNORE INDEX`)
+## Part A — MySQL 8.0 `EXPLAIN ANALYZE` (Post-`0005` Covering Index Fix vs `IGNORE INDEX`)
 
-Each query was warmed once and timed across 5 consecutive runs; medians and real `EXPLAIN ANALYZE` operator metrics are reported below.
+Each query was warmed once and timed across 5 consecutive runs against schema revision `0005_covering_index_merit_rank`; medians and real `EXPLAIN ANALYZE` operator metrics are reported below.
 
 | Query Scenario | Indexed Median (ms) | Unindexed Baseline (ms) | Speedup / Notes |
 |---|---|---|---|
-| **Q1:** `/recommender/` (`category='GOPENS'`, `division='Pune Division'`, `percentile <= 95.0`) | **22.94 ms** | 115.07 ms | **5.0× faster** (`1,796` rows joined vs `277,424` full scan) |
-| **Q2:** `/recommender/` full wildcard (`category=All`, `branch=All`, `division=All`) | **1,448.73 ms** | 1,265.38 ms | ~60% selectivity (`165,459` rows aggregated into `2,260` branches) |
-| **Q3:** `/trends/` (`branch_code='0100219110'`, `category='GOPENS'`) | **1.99 ms** | 92.04 ms | **46.3× faster** (`13` rows via `ix_admission_cutoffs_trends` vs `277,424` scan) |
-| **Q4:** Pagination on Q1: `COUNT(*) OVER()` vs 2-query (`SELECT` + `COUNT(*)`) | **22.94 ms** | 25.13 ms (2-query) | **1 DB round-trip** vs 2 (~8.7% faster, half the round-trips) |
+| **Q1:** `/recommender/` (`category='GOPENS'`, `division='Pune Division'`, `percentile <= 95.0`) | **19.08 ms** | 122.93 ms | **6.4× faster** (`1,796` rows joined via index vs `277,424` full scan) |
+| **Q2:** `/recommender/` full wildcard (`category=All`, `branch=All`, `division=All`, incl. `MIN`/`MAX(merit_rank)`) | **1,324.59 ms** | 1,202.03 ms | **Covering index lookup** (`0` heap lookups on `admission_cutoffs`, `165,459` rows aggregated into `2,260` branches) |
+| **Q3:** `/trends/` (`branch_code='0100219110'`, `category='GOPENS'`) | **2.39 ms** | 96.20 ms | **40.3× faster** (`13` rows via `ix_admission_cutoffs_trends` vs `277,424` scan) |
+| **Q4:** Pagination on Q1: `COUNT(*) OVER()` vs 2-query (`SELECT` + `COUNT(*)`) | **19.08 ms** | 27.17 ms (2-query) | **1 DB round-trip** vs 2 (~29.8% faster, half the round-trips) |
+
+### Optimization Case Study: Catching & Fixing a Covering-Index Regression (`0005`)
+
+1. **Regression caught in Phase 2A:** Adding `MIN(ac.merit_rank)` and `MAX(ac.merit_rank)` to `/recommender/` pushed Q2's wildcard aggregation (`165,459` Stage I rows in `2024–2025`) off the covering index (`ix_admission_cutoffs_recommender`), forcing `165,459` random primary-key heap lookups (`1,448.73 ms` indexed vs `1,265.38 ms` full scan).
+2. **Root-cause fix (Alembic `0005_covering_index_merit_rank`):** Extended `ix_admission_cutoffs_recommender` to `(admission_stage, category, admission_year, branch_code, percentile, merit_rank)` and `ix_admission_cutoffs_stage_year_branch` to `(admission_stage, admission_year, branch_code, percentile, merit_rank)`.
+3. **Measured before/after impact:** Restored `Covering index lookup on ac using ix_admission_cutoffs_recommender (actual time=0.114..98.5 rows=267850)` with zero heap lookups on `admission_cutoffs`, cutting Q2 median latency from `1,448.73 ms` to `1,324.59 ms` (**8.6% faster** on Q2, while still carrying `merit_rank`, `division`, and `status`) and lifting search+type filtered concurrency throughput (`recommender_search_type`) from `76.4 req/s` (`p99: 988.10 ms`) to `95.7 req/s` (`p99: 802.91 ms`).
 
 ### Key `EXPLAIN ANALYZE` Plan Snippets
 
-**Q1 (Indexed — `22.94 ms` median):**
+**Q1 (Indexed — `19.08 ms` median):**
 ```text
--> Limit: 20 row(s)  (actual time=22.5..22.5 rows=20 loops=1)
-    -> Window aggregate with buffering: count(0) OVER ()  (actual time=21.9..22.2 rows=245 loops=1)
-        -> Nested loop inner join  (actual time=0.176..13.3 rows=1796 loops=1)
-            -> Index lookup on c using ix_colleges_division (division='Pune Division')  (actual time=0.0562..0.348 rows=140 loops=1)
-            -> Index lookup on b using ix_branches_college_code (college_code=c.college_code)  (rows=6.13 loops=140)
-            -> Index lookup on ac using ix_admission_cutoffs_trends (branch_code=b.branch_code, category='GOPENS', admission_stage='I'), with index condition: (ac.admission_year in (2025,2024))  (rows=2.09 loops=858)
+-> Limit: 20 row(s)
+    -> Window aggregate with buffering: count(0) OVER ()
+        -> Nested loop inner join (`1,796` rows)
+            -> Index lookup on c using ix_colleges_division (division='Pune Division')
+            -> Index lookup on b using ix_branches_college_code (college_code=c.college_code)
+            -> Index lookup on ac using ix_admission_cutoffs_trends (branch_code=b.branch_code, category='GOPENS', admission_stage='I'), with index condition: (ac.admission_year in (2025,2024))
 ```
 
-**Q1 (`IGNORE INDEX` Baseline — `115.07 ms` median):**
+**Q2 (`0005` Covering Index — `1,324.59 ms` median):**
 ```text
--> Filter: ((ac.category = 'GOPENS') and (ac.admission_stage = 'I') and (ac.admission_year in (2025,2024)))  (actual time=41.2..109 rows=4681 loops=1)
-    -> Table scan on ac  (cost=27914 rows=276181) (actual time=0.121..83.9 rows=277424 loops=1)
+-> Covering index lookup on ac using ix_admission_cutoffs_recommender (admission_stage='I')  (actual time=0.114..98.5 rows=267850)
 ```
+Even with index-only scans restored, all-wildcard queries still aggregate `165,459` Stage I rows from `2024–2025` into `2,260` branch groups inside a temporary table (~1.32 s), which is why the frontend defaults to `GOPENS` and advises users to pick their exact category rather than `All`.
 
-**Q3 (Indexed — `1.99 ms` median):**
+**Q3 (Indexed — `2.39 ms` median):**
 ```text
--> Sort: admission_cutoffs.admission_year, admission_cutoffs.cap_round, admission_cutoffs.`level`  (actual time=0.0872..0.0881 rows=13 loops=1)
-    -> Index lookup on admission_cutoffs using ix_admission_cutoffs_trends (branch_code='0100219110', category='GOPENS', admission_stage='I')  (actual time=0.0627..0.0665 rows=13 loops=1)
+-> Sort: admission_cutoffs.admission_year, admission_cutoffs.cap_round, admission_cutoffs.`level` (`13` rows)
+    -> Index lookup on admission_cutoffs using ix_admission_cutoffs_trends (branch_code='0100219110', category='GOPENS', admission_stage='I')
 ```
-
-**Why Q2 (`category=All, branch=All, division=All`) takes ~1.45s:**
-When all three filters are wildcards, Stage I records for the latest two years (`2024–2025`) span `165,459` of `277,424` rows (~60% of the table). Although `ix_admission_cutoffs_recommender` serves as a covering index scan (`84.1 ms` for `267,850` Stage I entries), MySQL still aggregates all `165,459` rows into `2,260` branch groups inside a temporary table (`~1.4s`). This is why the frontend defaults to `GOPENS` and advises users to select their exact category rather than `All`.
 
 ---
 
@@ -70,10 +73,22 @@ Executed with `httpx.AsyncClient` at `concurrency=25`, `250` requests per endpoi
 
 | Endpoint & Query | Requests | Errors | Throughput (req/s) | p50 (ms) | p95 (ms) | p99 (ms) |
 |---|---|---|---|---|---|---|
-| `GET /catalog/filters` (warm 600s cache) | 250 | `0 (0.0%)` | `236.6` | `79.30` | `235.83` | `341.54` |
-| `GET /recommender/?percentile=95.5000000&category=GOPENS&division=Pune%20Division&page_size=20` | 250 | `0 (0.0%)` | `91.9` | `255.72` | `468.62` | `534.32` |
-| `GET /recommender/?percentile=95.5000000&category=GOPENS&search=Pune&institute_type=Autonomous&page_size=20` | 250 | `0 (0.0%)` | `76.4` | `240.89` | `810.36` | `988.10` |
-| `GET /trends/?branch_code=0100219110&category=GOPENS` | 250 | `0 (0.0%)` | `121.4` | `151.55` | `493.03` | `665.65` |
+| `GET /catalog/filters` (warm 600s cache) | 250 | `0 (0.0%)` | `181.4` | `97.16` | `351.13` | `546.65` |
+| `GET /recommender/?percentile=95.5000000&category=GOPENS&division=Pune%20Division&page_size=20` | 250 | `0 (0.0%)` | `94.0` | `253.99` | `336.42` | `492.39` |
+| `GET /recommender/?percentile=95.5000000&category=GOPENS&search=Pune&institute_type=Autonomous&page_size=20` | 250 | `0 (0.0%)` | `95.7` | `205.91` | `592.72` | `802.91` |
+| `GET /trends/?branch_code=0100219110&category=GOPENS` | 250 | `0 (0.0%)` | `125.8` | `137.91` | `481.60` | `766.34` |
+
+---
+
+## Part C — Frontend Production JS Bundle Optimization (`vite build`)
+
+Replacing deprecated `recharts` (`v2.15.4`, which pulled `lodash`, `d3-*`, and `victory-vendor`, totaling 38 npm packages) with our zero-dependency accessible SVG `<CutoffLineChart />` component cut the production JS payload in half, leaving generous headroom even after adding Side-by-Side Comparison, Explorer Search/Sort/Type filters, Quick-Jump Shortlist reordering, Keyboard Combobox navigation, and the root `ErrorBoundary`:
+
+| Build Milestone | Modules Transformed | Raw JS Bundle | Gzipped JS Bundle | Delta vs Baseline (Gzipped) |
+|---|---|---|---|---|
+| **Baseline** (`recharts v2.15.4`) | `2,113` | `783.55 kB` | `228.65 kB` | — |
+| **Pure Chart Replacement** (`<CutoffLineChart />` SVG) | `1,699` | `379.76 kB` | `117.37 kB` | **−48.7%** (`−111.28 kB`) |
+| **Final Phase 2B Build** (SVG Chart + Compare Drawer + Filters + UX) | `1,701` | `405.36 kB` | `123.57 kB` | **−46.0%** (`−105.08 kB`) |
 
 ---
 

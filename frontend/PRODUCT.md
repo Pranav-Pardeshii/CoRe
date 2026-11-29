@@ -34,23 +34,22 @@ CoRe turns official historical Stage I CAP cutoff records into a calm, fast, tru
 
 ### Job 1 — Check Eligible Colleges & Branches
 - **Inputs:**
-  - **MHT-CET Percentile (`0.0000000` – `100.0000000`):** Accepts up to 7 decimal places (e.g., `99.4821500`). Uses decimal keypad on mobile (`inputMode="decimal"`), preserves trailing zeros and full precision, and never forces integer/2-decimal rounding.
-  - **Seat Category:** Searchable selector displaying decoded plain-English meaning alongside the official CAP code (e.g., `GOPENS — General, Open, State Level`). Defaults to `GOPENS` (if present in `/catalog/filters`, else `All`). Selecting `All` displays a clear inline advisory: *"Showing all seat types combined (General, Reserved, Defence, PWD, and Orphan). Pick your exact category for accurate eligibility."*
-  - **Preferred Branch (optional):** Defaults to `All`; searchable list from `/catalog/filters`.
+  - **MHT-CET Percentile (`0.0000000` – `100.0000000`):** Accepts precise percentile values, uses a decimal keypad on mobile (`inputMode="decimal"`), preserves precision, and never forces integer rounding.
+  - **Seat Category:** Keyboard-navigable searchable selector displaying decoded plain-English meaning alongside the official CAP code (e.g., `GOPENS — General, Open, State Level`). Defaults to `GOPENS` (if present in `/catalog/filters`, else `All`). Selecting `All` displays a clear inline advisory: *"Showing all seat types combined (General, Reserved, Defence, PWD, and Orphan). Pick your exact category for accurate eligibility."*
+  - **Preferred Branch (optional):** Defaults to `All`; keyboard-navigable searchable list from `/catalog/filters`.
   - **Maharashtra Division (optional):** Defaults to `All`; lists divisions from `/catalog/filters` (`Amravati Division`, `Aurangabad Division`, `Mumbai Division`, `Nagpur Division`, `Nashik Division`, `Pune Division`).
+  - **Institute Type (optional):** Non-exclusive attribute filter (`All`, `Government`, `Autonomous`, `University`, `Minority`, `Private / Unaided`) covering 100% of catalog colleges.
+  - **College or Choice Code Search (optional):** Filters matching college names or 10-digit DTE choice codes directly on the backend.
+  - **Sort Order:** Supports Highest Cutoff First (`max_cutoff_desc`), Safest Match First (`min_cutoff_asc`), and College Name (`name_asc`).
 - **Execution:** `GET /recommender/` with `page` (`>= 1`) and `page_size` (`5`–`30`, user-selectable `10 / 20 / 30`).
 - **Output & Ranking:**
-  - Displays total matching choices (`count`) and results ordered by `max_cutoff DESC, branch_code ASC` (matching backend ordering).
-  - Each row/item shows: **Branch Code** (`tabular-nums`), **College Name**, **Branch Name**, **Min Cutoff** & **Max Cutoff** (7 decimal places), and a colorblind-safe **Margin Indicator** comparing the student's entered percentile against `[min_cutoff, max_cutoff]` across the latest admission years (`Safe margin`, `In range`, `Borderline`).
-  - Zero-result state guides action calmly without dead ends (suggesting widening branch/division to `All` or adjusting category/percentile).
+  - Displays total matching choices (`count`) ordered by the selected sort mode.
+  - Each row/item shows: **Branch Code** (`tabular-nums`), **College Name**, **Branch Name**, **Institution Status**, **Division**, **Merit Rank Range** (`Rank #best – #closing`), **Min Cutoff** & **Max Cutoff**, and a colorblind-safe **Margin Indicator** comparing the student's entered percentile against `[min_cutoff, max_cutoff]` across the latest admission years (`Safe margin`, `In range`, `Borderline`).
+  - Zero-result state guides action calmly without dead ends (suggesting clearing search or widening branch/division/institute type to `All`).
 
-### Job 2 — Inspect Multi-Year CAP Round Cutoff Trends
-- **Trigger:** Selecting **"Cutoff History"** on any eligible college-branch row (opens the `TrendsSheet` slide-over drawer).
-- **Data Source:** `GET /trends/?branch_code=...&category=...` (`All` category automatically maps on backend to `GOPENS`; UI explicitly tells the user when `GOPENS` is shown for `All`).
-- **Visualization Requirements:**
-  - Shows **CAP Rounds (`R1`, `R2`, `R3`, `R4`)** on the horizontal axis and **Cutoff Percentile** on the vertical axis (clamped to `[max(0, min - 1), min(100, max + 1)]`, never wasted 0–100 scale).
-  - **Clean separation by Seat Level:** Filter tabs per available level (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`), defaulting to `SL` or the first available level, with multi-year series cleanly distinguished by color + stroke dash/dot pattern plus a horizontal `Your percentile` reference line.
-  - Includes a compact **exact-value reference table** below the chart so mobile users and parents can read exact 7-decimal numbers without hovering.
+### Job 2 — Inspect Multi-Year CAP Round Cutoff Trends & Side-by-Side Comparison
+- **Cutoff History (`TrendsSheet`):** Selecting **"Cutoff History"** on any row opens a slide-over drawer plotting **CAP Rounds (`R1`–`R4`)** vs **Cutoff Percentile** using a custom zero-dependency accessible SVG `<CutoffLineChart />` (`circle`, `square`, `diamond` markers + dashed/dotted multi-year strokes + `Your percentile` reference line), clean **Seat Level** tabs (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`), and an exact-value reference table below.
+- **Side-by-Side Comparison (`CompareDrawer`):** Checking `Compare` on 2–3 eligible choices activates a sticky bottom tray with **"Compare Side-by-Side"**, opening a drawer with parallel historical queries, Year and Seat Level selectors, overlaid `<CutoffLineChart />` comparison curves, a full side-by-side matrix (Min/Max Cutoffs, Merit Rank Range, Institution Status, Margin), and 1-click Save buttons.
 
 ### Job 3 — Build, Reorder & Export the CAP Option Form Shortlist
 - **Capacity:** Up to **100** college-branch choices (enforced locally and by backend `MAX_SAVED_LIST_ITEMS = 100`).
@@ -60,7 +59,7 @@ CoRe turns official historical Stage I CAP cutoff records into a calm, fast, tru
   - **Auth & Draft Import Rules:** Username (`3–50` chars, letters, digits, `.`, `_`, `-`) and password (`8–128` chars) validated inline before submission. When a signed-in user has local draft choices created before login, ShortlistView offers a calm one-click **"Import into account"** banner (or **"Discard local draft"**) that imports items in priority order, skips duplicates gracefully, and respects the 100-item cap without leaking account items back into `localStorage`.
 - **Reordering & Management:**
   - Clear numbered priority (`#1`, `#2`, `#3`...) and 10-digit **DTE Choice Code** (`branch_code`) matching CAP Option Form submission order.
-  - **Accessible multi-modal reordering:** Touch-friendly `Move Up` / `Move Down` buttons (disabled during pending reorder mutations to prevent rapid-click races) and `@dnd-kit` drag-and-drop / keyboard reordering, all persisted locally or via `PUT /saved-lists/` with `{ ordered_list: [id, ...] }`.
+  - **Accessible multi-modal reordering:** Clicking any `#N` badge opens a **Move to Position #N** quick-jump editor; paired with touch-friendly `Move Up` / `Move Down` buttons (disabled during pending reorder mutations to prevent rapid-click races) and `@dnd-kit` drag-and-drop / keyboard reordering, all persisted locally or via `PUT /saved-lists/` with `{ ordered_list: [id, ...] }`.
   - Remove choice (`DELETE /saved-lists/{id}` or local removal) with immediate feedback.
 - **Print & Export (Critical CAP Workflow):**
   - **Print Option Form (`@media print`):** Dedicated A4 clean ledger print layout stripping navigation/filters and printing numbered priority (`#`), DTE Choice Code, College Name, and Branch Name.
@@ -121,5 +120,4 @@ CoRe turns official historical Stage I CAP cutoff records into a calm, fast, tru
 
 ## 6. Planned Roadmap (Not Yet Implemented)
 
-- **Move to Position #N Quick-Jump:** Direct numeric position jump input on shortlist rows for rapid reordering across 50–100 choices.
 - **One-Tap Plain-Text Copy Button:** UI button in `ShortlistView` wired to `buildShortlistPlainText` for quick WhatsApp sharing alongside CSV download and A4 print.

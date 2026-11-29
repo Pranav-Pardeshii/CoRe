@@ -20,6 +20,7 @@ ORM models are defined in `backend/app/modules/*/models.py` with predictable con
 2. `0002_standardize_schema`: Renames `cutoffs` -> `admission_cutoffs`, `saved_list` -> `saved_list_items`, columns, check constraints, and query indexes.
 3. `0003_password_hash_and_fk`: Renames `users.password` -> `password_hash` and adds `fk_saved_list_items_branch_code_branches`.
 4. `0004_production_hardening`: Converts `percentile` to `DECIMAL(10, 7)`, aligns `uq_users_username`, adds covering/lookup indexes, and adds `created_at`/`updated_at` timestamps.
+5. `0005_covering_index_merit_rank`: Extends `ix_admission_cutoffs_recommender` (`admission_stage, category, admission_year, branch_code, percentile, merit_rank`) and `ix_admission_cutoffs_stage_year_branch` (`admission_stage, admission_year, branch_code, percentile, merit_rank`) so `/recommender/` retains index-only covering scans after adding `MIN(merit_rank)` and `MAX(merit_rank)`.
 
 ## Fresh Amazon RDS (MySQL 8.0) Initialization Plan
 

@@ -30,23 +30,41 @@ CoRe turns multi-hundred-page Maharashtra MHT-CET engineering cutoff PDFs into a
 
 | Dataset Scope (`cutoffs_flat.csv`) | Catalog & Seat Coverage (Live API) | Automated Test Suite | Production Hosting |
 |---|---|---|---|
-| **277,424** Stage I & II cutoff rows | **95** decoded CAP seat categories | **78** Backend & ETL unit tests (`pytest`) | **Vercel** (React 19 SPA) |
-| **386** colleges · **2,371** branch codes | **6** Maharashtra DTE divisions | **22** Frontend unit & flow tests (`vitest`) | **Amazon ECS Express** (Fargate + ECR) |
+| **277,424** Stage I & II cutoff rows | **95** decoded CAP seat categories | **82** Backend & ETL unit tests (`pytest`) | **Vercel** (React 19 SPA) |
+| **386** colleges · **2,371** branch codes | **6** Maharashtra DTE divisions | **26** Frontend unit & flow tests (`vitest`) | **Amazon ECS Express** (Fargate + ECR) |
 | **2,260** active Stage I offerings (`2024–2025`) | **4** years (`2022–2025`) · **5** seat levels | **2** MySQL 8.0 integration & migration tests | **Amazon RDS** (MySQL 8.0) + **Secrets Manager** |
 
 ---
 
 ## Product Tour
 
-| Desktop Explorer (Eligibility Ledger) | Multi-Round Seat-Level Trends Drawer |
+| Desktop Explorer (Eligibility Ledger) | Side-by-Side Comparison Drawer |
 |---|---|
-| ![Desktop Explorer](docs/assets/explorer-desktop.png) | ![Trends Drawer](docs/assets/trends-drawer.png) |
-| Evaluates `MIN(percentile) <= user_percentile` across the latest 2 years with windowed pagination (`COUNT(*) OVER()`), plain-English category decoding, and colorblind-safe margin indicators. | Plots multi-year, multi-round Recharts curves (`2022–2025`, `R1–R4`) with a user-percentile reference line, seat-level isolation (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`), and an exact closing-percentile table. |
+| ![Desktop Explorer](docs/assets/explorer-desktop.png) | ![Side-by-Side Compare Drawer](docs/assets/compare-drawer.png) |
+| Evaluates `MIN(percentile) <= user_percentile` across the latest 2 years with windowed pagination (`COUNT(*) OVER()`), College/Choice Code search, multi-attribute Institute Type tags, sort modes, Institution Status, Merit Rank ranges, and colorblind-safe margin badges. | Selects up to 3 eligible choices to overlay round curves in a custom accessible SVG `<CutoffLineChart />`, switch Admission Year & Seat Level, and compare Min/Max Cutoffs, Merit Rank ranges, and Institution Status side by side. |
 
-| Guest & Synced CAP Option Form | Mobile Stacked Ledger (`390×844`) |
+| Multi-Round Seat-Level Trends Drawer | Guest & Synced CAP Option Form |
 |---|---|
-| ![Shortlist Desktop](docs/assets/shortlist-desktop.png) | ![Mobile Explorer](docs/assets/explorer-mobile.png) |
-| Saves up to 100 choices locally with zero login wall, exposes 10-digit DTE Choice Codes, supports `@dnd-kit` + button reordering, CSV export (`^[=+\-@]` formula-escaped), A4 print, and one-click account import. | Built for 80%+ mobile traffic on 4G Android devices with decimal keypads (`inputMode="decimal"`), `44px` touch targets, and URL-synchronized filter state. |
+| ![Trends Drawer](docs/assets/trends-drawer.png) | ![Shortlist Desktop](docs/assets/shortlist-desktop.png) |
+| Plots multi-year, multi-round curves (`2022–2025`, `R1–R4`) via a zero-dependency accessible SVG `<CutoffLineChart />` with a user-percentile reference line, seat-level isolation (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`), and an exact closing-percentile table. | Saves up to 100 choices locally with zero login wall, exposes 10-digit DTE Choice Codes, supports `@dnd-kit` drag-and-drop, `Move Up`/`Down`, and inline `Move to Position #N` quick-jump, CSV export (`^[=+\-@]` escaped), A4 print, and one-click account import. |
+
+<details>
+<summary>Mobile Responsive Explorer (<code>390×844</code> stacked ledger)</summary>
+
+![Mobile Explorer](docs/assets/explorer-mobile.png)
+
+</details>
+
+---
+
+## Verified Benchmarks & Performance (`277,424` Rows)
+
+All timings were measured directly against local MySQL 8.0.46 loaded with the full `277,424`-row `cutoffs_flat.csv` dataset and production-matching pool settings (`DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=3`). See **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)** for full `EXPLAIN ANALYZE` plans and HTTP concurrency histograms.
+
+- **Covering-Index Regression Fixed (`0005`):** Adding `MIN(merit_rank)` / `MAX(merit_rank)` initially pushed Q2's all-wildcard aggregation off its covering index (`1,448.73 ms` indexed vs `1,265.38 ms` full scan). Extending `ix_admission_cutoffs_recommender` and `ix_admission_cutoffs_stage_year_branch` in Alembic `0005` restored index-only scans (`0` heap lookups on `admission_cutoffs`), cutting Q2 median latency to **`1,324.59 ms`** and raising search+type concurrency throughput from `76.4 req/s` to **`95.7 req/s`**.
+- **Indexed Query Speedups:** `/recommender/` (`GOPENS`, `Pune Division`, `percentile <= 95.0`) executes in **`19.08 ms`** vs `122.93 ms` unindexed (**`6.4×` faster**) via single-query `COUNT(*) OVER()` pagination (`27.17 ms` for 2-query pagination); `/trends/` executes in **`2.39 ms`** vs `96.20 ms` (**`40.3×` faster**).
+- **25-Client Concurrent Async Load (`0.0%` Errors):** `GET /catalog/filters` **`181.4 req/s`** (`p50: 97.16 ms`), `GET /recommender/` division query **`94.0 req/s`** (`p50: 253.99 ms`), `GET /recommender/` search + institute type **`95.7 req/s`** (`p50: 205.91 ms`), `GET /trends/` **`125.8 req/s`** (`p50: 137.91 ms`).
+- **Frontend JS Bundle Reduction (`-46.0%` Net Gzipped):** Removing the legacy third-party charting dependency (`38` npm packages) in favor of `<CutoffLineChart />` dropped the production JS payload from **`783.55 kB` (`228.65 kB` gzipped)** to **`379.76 kB` (`117.37 kB` gzipped)** (`-48.7%`), and **`405.36 kB` (`123.57 kB` gzipped)** in the final build after adding Side-by-Side Comparison, Explorer Search/Sort/Type filters, Quick-Jump Shortlist reordering, and Keyboard Combobox navigation.
 
 ---
 
@@ -63,12 +81,12 @@ flowchart LR
 
     subgraph AWS["AWS Production Backend (ap-south-1)"]
         ECS["Amazon ECS Express Mode (Fargate)\nFastAPI + Async SQLAlchemy (asyncmy)\nAmazon ECR Image + Secrets Manager"]
-        RDS[("Amazon RDS for MySQL 8.0\ndb.t4g.micro · TLS Verified\nAlembic Migrations 0001–0004")]
+        RDS[("Amazon RDS for MySQL 8.0\ndb.t4g.micro · TLS Verified\nAlembic Migrations 0001–0005")]
         ECS <-->|"mysql+asyncmy:// (TLS)"| RDS
     end
 
     subgraph Edge["Client SPA (Vercel)"]
-        SPA["React 19 + TypeScript + Vite\nTanStack Query · Recharts · @dnd-kit\nLocal Shortlist + Account Sync"]
+        SPA["React 19 + TypeScript + Vite\nTanStack Query · Custom SVG Charts · @dnd-kit\nCompare Drawer · Local Shortlist + Account Sync"]
     end
 
     Load -->|"mysql-connector-python"| RDS
@@ -91,7 +109,7 @@ flowchart LR
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query v5, Recharts, `@dnd-kit`, Vitest, Vercel |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query v5, Custom Accessible SVG Charts, `@dnd-kit`, Vitest, Vercel |
 | **Backend API** | FastAPI, Pydantic v2, SQLAlchemy 2.x (`asyncio` + `asyncmy`), Alembic, `pwdlib[argon2]`, `PyJWT[crypto]` |
 | **Database & ETL** | MySQL 8.0, Python 3.12 (`python -m etl`), Poppler `pdftotext`, `mysql-connector-python` |
 | **Cloud & CI** | Amazon ECS Express Mode (Fargate), Amazon ECR, Amazon RDS, AWS Secrets Manager, Docker, GitHub Actions (`ruff`, `pyright`, `pytest`) |
@@ -100,7 +118,7 @@ flowchart LR
 
 ## Quick Start (1 Command)
 
-Run the full stack locally with Docker Compose—MySQL 8.0 starts, Alembic applies migrations `0001–0004`, and `etl` seeds [`data/sample_cutoffs.csv`](data/sample_cutoffs.csv) (276 representative Stage I cutoffs across 12 Maharashtra colleges and all 6 divisions):
+Run the full stack locally with Docker Compose—MySQL 8.0 starts, Alembic applies migrations `0001–0005`, and `etl` seeds [`data/sample_cutoffs.csv`](data/sample_cutoffs.csv) (276 representative Stage I cutoffs across 12 Maharashtra colleges and all 6 divisions):
 
 ```powershell
 git clone https://github.com/Pranav-Pardeshii/CoRe.git
@@ -129,7 +147,7 @@ In a second terminal (`Set-Location frontend; npm ci; npm run dev`). On Linux/ma
 ## Documentation & License
 
 - [Architecture Overview](docs/ARCHITECTURE.md) · [API Contracts](docs/API.md) · [Database Schema & Migrations](docs/DATABASE.md)
-- [Architecture Decisions (ADRs)](docs/DECISIONS.md) · [Deployment & Env Vars](docs/DEPLOYMENT.md) · [Testing Guide](docs/TESTING.md)
+- [Architecture Decisions (ADRs)](docs/DECISIONS.md) · [Benchmarks (277K Rows)](docs/BENCHMARKS.md) · [Deployment & Env Vars](docs/DEPLOYMENT.md) · [Testing Guide](docs/TESTING.md)
 - [Product Requirements](docs/PRD.md) · [Frontend Product Spec](frontend/PRODUCT.md) · [Frontend Design System](frontend/DESIGN.md)
 
 Licensed under the [MIT License](LICENSE).
