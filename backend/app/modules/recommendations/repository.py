@@ -1,12 +1,16 @@
 import time
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
+from backend.app.modules.catalog.institute_types import build_institute_type_filter_clause
 from backend.app.modules.catalog.models import AdmissionCutoff, Branch, College
-from backend.app.modules.recommendations.schemas import EligibleCollegeOut
+from backend.app.modules.recommendations.schemas import (
+    EligibleCollegeOut,
+    RecommenderSortBy,
+)
 
 _YEARS_CACHE_TTL_SECONDS = 600.0
 _years_cache: dict[int, tuple[float, list[int]]] = {}
@@ -15,6 +19,12 @@ _years_cache: dict[int, tuple[float, list[int]]] = {}
 def clear_recommendations_cache() -> None:
     """Clear the cached latest admission years (primarily for test isolation)."""
     _years_cache.clear()
+
+
+def _escape_like_pattern(term: str) -> str:
+    """Escape SQL LIKE wildcards so literal %, _, and \\ search safely."""
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 class RecommendationsRepository:
@@ -43,18 +53,25 @@ class RecommendationsRepository:
     def _build_filtered_grouped_query(
         *,
         years: list[int],
-        percentile: float,
+        percentile: Decimal,
         category: str | None,
         branch: str | None,
         division: str | None,
-    ) -> Select[str, str, str, Decimal, Decimal]:
+        search: str | None = None,
+        institute_type: str | None = None,
+    ) -> Select[str, str, str, str, str | None, str | None, Decimal, Decimal, int, int]:
         stmt = (
             select(
                 College.college_name,
+                College.college_code,
                 Branch.branch_name,
                 AdmissionCutoff.branch_code,
+                College.division,
+                College.status,
                 func.min(AdmissionCutoff.percentile).label("min_cutoff"),
                 func.max(AdmissionCutoff.percentile).label("max_cutoff"),
+                func.min(AdmissionCutoff.merit_rank).label("best_merit_rank"),
+                func.max(AdmissionCutoff.merit_rank).label("closing_merit_rank"),
             )
             .join(Branch, AdmissionCutoff.branch_code == Branch.branch_code)
             .join(College, Branch.college_code == College.college_code)
@@ -69,21 +86,38 @@ class RecommendationsRepository:
             stmt = stmt.where(AdmissionCutoff.category == category)
         if division is not None:
             stmt = stmt.where(College.division == division)
+        if institute_type is not None:
+            stmt = stmt.where(build_institute_type_filter_clause(College.status, institute_type))
+        if search is not None:
+            pattern = _escape_like_pattern(search)
+            stmt = stmt.where(
+                or_(
+                    College.college_name.ilike(pattern, escape="\\"),
+                    College.college_code.ilike(pattern, escape="\\"),
+                    AdmissionCutoff.branch_code.ilike(pattern, escape="\\"),
+                )
+            )
 
         return stmt.group_by(
             College.college_name,
+            College.college_code,
             Branch.branch_name,
             AdmissionCutoff.branch_code,
+            College.division,
+            College.status,
         ).having(func.min(AdmissionCutoff.percentile) <= percentile)
 
     async def find_eligible_colleges(
         self,
         session: AsyncSession,
         *,
-        percentile: float,
+        percentile: Decimal,
         category: str | None,
         branch: str | None,
         division: str | None,
+        search: str | None = None,
+        institute_type: str | None = None,
+        sort_by: RecommenderSortBy = "max_cutoff_desc",
         limit: int,
         offset: int,
         years: list[int] | None = None,
@@ -98,13 +132,30 @@ class RecommendationsRepository:
             category=category,
             branch=branch,
             division=division,
+            search=search,
+            institute_type=institute_type,
         )
-        windowed_stmt = (
-            base_stmt.add_columns(func.count().over().label("total_count"))
-            .order_by(
+
+        if sort_by == "min_cutoff_desc":
+            order_clauses = (
+                func.min(AdmissionCutoff.percentile).desc(),
+                AdmissionCutoff.branch_code.asc(),
+            )
+        elif sort_by == "closest_match":
+            order_clauses = (
+                func.abs(func.max(AdmissionCutoff.percentile) - percentile).asc(),
                 func.max(AdmissionCutoff.percentile).desc(),
                 AdmissionCutoff.branch_code.asc(),
             )
+        else:
+            order_clauses = (
+                func.max(AdmissionCutoff.percentile).desc(),
+                AdmissionCutoff.branch_code.asc(),
+            )
+
+        windowed_stmt = (
+            base_stmt.add_columns(func.count().over().label("total_count"))
+            .order_by(*order_clauses)
             .limit(limit)
             .offset(offset)
         )
@@ -118,14 +169,19 @@ class RecommendationsRepository:
             total_count = int((await session.execute(count_stmt)).scalar_one())
             return [], total_count
 
-        total_count = int(rows[0][5])
+        total_count = int(rows[0][10])
         college_records = [
             EligibleCollegeOut(
                 college=row[0],
-                branch=row[1],
-                branch_code=row[2],
-                min_cutoff=float(row[3]),
-                max_cutoff=float(row[4]),
+                college_code=row[1],
+                branch=row[2],
+                branch_code=row[3],
+                division=row[4],
+                status=row[5],
+                min_cutoff=float(row[6]),
+                max_cutoff=float(row[7]),
+                best_merit_rank=int(row[8]) if row[8] is not None else None,
+                closing_merit_rank=int(row[9]) if row[9] is not None else None,
             )
             for row in rows
         ]

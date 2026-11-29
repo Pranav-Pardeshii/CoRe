@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CatalogFiltersResponse(BaseModel):
@@ -9,3 +9,4 @@ class CatalogFiltersResponse(BaseModel):
     divisions: list[str]
     years: list[int]
     levels: list[str]
+    institute_types: list[str] = Field(default_factory=list)

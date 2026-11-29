@@ -1,29 +1,75 @@
+from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from backend.app.core.config import Settings
 from backend.app.infrastructure.database.session import get_db_session
 from backend.app.main import create_app
+from backend.app.modules.recommendations.repository import (
+    RecommendationsRepository,
+    _escape_like_pattern,
+)
 from backend.app.modules.recommendations.schemas import RecommenderQuery
 from backend.app.modules.recommendations.service import RecommendationsService
 from backend.app.modules.trends.schemas import TrendsQuery
 from backend.app.modules.trends.service import TrendsService
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy.dialects import mysql
 
 
-def test_recommender_query_accepts_zero_percentile_and_validates_bounds() -> None:
-    q = RecommenderQuery(percentile=0.0, category="All", branch="All", division="All")
-    assert q.percentile == 0.0
+def test_recommender_query_accepts_decimal_and_validates_bounds() -> None:
+    q = RecommenderQuery(
+        percentile=Decimal("99.1234567"),
+        category="All",
+        branch="All",
+        division="All",
+        search="  COEP  ",
+        institute_type="Autonomous",
+        sort_by="closest_match",
+    )
+    assert q.percentile == Decimal("99.1234567")
+    assert q.search == "COEP"
+    assert q.institute_type == "Autonomous"
+    assert q.sort_by == "closest_match"
     assert q.page == 1
     assert q.page_size == 10
 
+    blank_search = RecommenderQuery(
+        percentile=Decimal("0"),
+        category="All",
+        branch="All",
+        division="All",
+        search="   ",
+    )
+    assert blank_search.search is None
+
+    for bad_percentile in ("-0.1", "100.1", "NaN", "Infinity", "-Infinity"):
+        with pytest.raises(ValidationError):
+            RecommenderQuery(
+                percentile=Decimal(bad_percentile),
+                category="All",
+                branch="All",
+                division="All",
+            )
+
     with pytest.raises(ValidationError):
-        RecommenderQuery(percentile=-0.1, category="All", branch="All", division="All")
+        RecommenderQuery(
+            percentile=Decimal("50"),
+            category="All",
+            branch="All",
+            division="All",
+            page_size=4,
+        )
+
     with pytest.raises(ValidationError):
-        RecommenderQuery(percentile=100.1, category="All", branch="All", division="All")
-    with pytest.raises(ValidationError):
-        RecommenderQuery(percentile=50, category="All", branch="All", division="All", page_size=4)
+        RecommenderQuery(
+            percentile=Decimal("50"),
+            category="All",
+            branch="All",
+            division="All",
+            institute_type="InvalidBucket",
+        )
 
 
 async def test_recommendations_service_maps_all_filters_and_pagination(
@@ -37,10 +83,13 @@ async def test_recommendations_service_maps_all_filters_and_pagination(
     result = await service.get_recommendations(
         session,
         RecommenderQuery(
-            percentile=95.5,
+            percentile=Decimal("95.5000000"),
             category="All",
             branch="Computer Engineering",
             division="All",
+            search="Pune",
+            institute_type="Government",
+            sort_by="min_cutoff_desc",
             page=2,
             page_size=15,
         ),
@@ -51,14 +100,34 @@ async def test_recommendations_service_maps_all_filters_and_pagination(
     assert result.eligible_colleges == []
     repo.find_eligible_colleges.assert_awaited_once_with(
         session,
-        percentile=95.5,
+        percentile=Decimal("95.5000000"),
         category=None,
         branch="Computer Engineering",
         division=None,
+        search="Pune",
+        institute_type="Government",
+        sort_by="min_cutoff_desc",
         limit=15,
         offset=15,
         years=test_settings.RECOMMENDER_YEARS,
     )
+
+
+def test_recommendations_query_escapes_like_wildcards_and_supports_sort_modes() -> None:
+    assert _escape_like_pattern(r"100%_test\x") == r"%100\%\_test\\x%"
+
+    stmt = RecommendationsRepository._build_filtered_grouped_query(
+        years=[2025, 2024],
+        percentile=Decimal("99.1234567"),
+        category="GOPENS",
+        branch=None,
+        division=None,
+        search="100%_COEP",
+        institute_type="University",
+    )
+    compiled = str(stmt.compile(dialect=mysql.dialect()))
+    assert "ESCAPE '\\\\'" in compiled or "ESCAPE '\\'" in compiled
+    assert "University" in compiled or "colleges.status LIKE" in compiled
 
 
 async def test_trends_service_defaults_all_category_to_gopens() -> None:
@@ -97,17 +166,64 @@ def test_recommender_trends_and_catalog_http_contracts(test_settings: Settings) 
     with TestClient(app) as client:
         years_res = MagicMock()
         years_res.all.return_value = [(2025,), (2024,)]
-        empty_rows_res = MagicMock()
-        empty_rows_res.all.return_value = []
-        mock_session.execute.side_effect = [years_res, empty_rows_res]
+        rows_res = MagicMock()
+        rows_res.all.return_value = [
+            (
+                "Pune Institute of Computer Technology",
+                "06271",
+                "Computer Engineering",
+                "0627124510",
+                "Pune Division",
+                "Un-Aided Autonomous",
+                Decimal("99.1234567"),
+                Decimal("99.5000000"),
+                412,
+                590,
+                1,
+            )
+        ]
+        mock_session.execute.side_effect = [years_res, rows_res]
 
         rec_resp = client.get(
             "/recommender/",
-            params={"percentile": 0, "category": "All", "branch": "All", "division": "All"},
+            params={
+                "percentile": "99.1234567",
+                "category": "All",
+                "branch": "All",
+                "division": "All",
+            },
         )
         assert rec_resp.status_code == 200
         assert rec_resp.headers["Cache-Control"] == "public, max-age=3600"
-        assert rec_resp.json() == {"eligible_colleges": [], "count": 0}
+        assert rec_resp.json() == {
+            "eligible_colleges": [
+                {
+                    "college": "Pune Institute of Computer Technology",
+                    "college_code": "06271",
+                    "branch": "Computer Engineering",
+                    "branch_code": "0627124510",
+                    "division": "Pune Division",
+                    "status": "Un-Aided Autonomous",
+                    "min_cutoff": 99.1234567,
+                    "max_cutoff": 99.5,
+                    "best_merit_rank": 412,
+                    "closing_merit_rank": 590,
+                }
+            ],
+            "count": 1,
+        }
+
+        bad_type_resp = client.get(
+            "/recommender/",
+            params={
+                "percentile": "95",
+                "category": "All",
+                "branch": "All",
+                "division": "All",
+                "institute_type": "BogusType",
+            },
+        )
+        assert bad_type_resp.status_code == 422
 
         trends_res = MagicMock()
         trends_res.all.return_value = [(2024, 1, "SL", 98.5), (2025, 1, "SL", 99.1)]
@@ -139,7 +255,9 @@ def test_recommender_trends_and_catalog_http_contracts(test_settings: Settings) 
         yr_res.all.return_value = [(2025,), (2024,)]
         lvl_res = MagicMock()
         lvl_res.all.return_value = [("SL",)]
-        mock_session.execute.side_effect = [cat_res, br_res, div_res, yr_res, lvl_res]
+        status_res = MagicMock()
+        status_res.all.return_value = [("Government Autonomous",), ("Un-Aided",)]
+        mock_session.execute.side_effect = [cat_res, br_res, div_res, yr_res, lvl_res, status_res]
 
         filters_resp = client.get("/catalog/filters")
         assert filters_resp.status_code == 200
@@ -150,4 +268,5 @@ def test_recommender_trends_and_catalog_http_contracts(test_settings: Settings) 
             "divisions": ["Pune Division"],
             "years": [2025, 2024],
             "levels": ["SL"],
+            "institute_types": ["Government", "Autonomous", "Un-Aided"],
         }

@@ -153,13 +153,21 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             await session.execute(text("DELETE FROM colleges"))
             await session.execute(text("DELETE FROM users"))
 
-            session.add(
-                College(
-                    college_code="06271",
-                    college_name="Pune Institute of Computer Technology",
-                    status="Un-Aided",
-                    division="Pune Division",
-                )
+            session.add_all(
+                [
+                    College(
+                        college_code="06271",
+                        college_name="Pune Institute of Computer Technology",
+                        status="Un-Aided",
+                        division="Pune Division",
+                    ),
+                    College(
+                        college_code="16006",
+                        college_name="COEP Technological University",
+                        status="Government Autonomous",
+                        division="Pune Division",
+                    ),
+                ]
             )
             session.add_all(
                 [
@@ -177,6 +185,11 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                         branch_code="0627137210",
                         branch_name="Electronics and Telecommunication",
                         college_code="06271",
+                    ),
+                    Branch(
+                        branch_code="1600624510",
+                        branch_name="Computer Engineering",
+                        college_code="16006",
                     ),
                 ]
             )
@@ -201,6 +214,16 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                         category="GOPENS",
                         merit_rank=600,
                         percentile=Decimal("98.5000000"),
+                    ),
+                    AdmissionCutoff(
+                        branch_code="1600624510",
+                        admission_year=2025,
+                        cap_round=1,
+                        level="SL",
+                        admission_stage="I",
+                        category="GOPENS",
+                        merit_rank=120,
+                        percentile=Decimal("99.1234567"),
                     ),
                     AdmissionCutoff(
                         branch_code="0627124510",
@@ -301,7 +324,7 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             rec = await client.get(
                 "/recommender/",
                 params={
-                    "percentile": 98.7,
+                    "percentile": "98.7",
                     "category": "GOPENS",
                     "branch": "Computer Engineering",
                     "division": "Pune Division",
@@ -310,7 +333,120 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             assert rec.status_code == 200
             rec_data = rec.json()
             assert rec_data["count"] == 1
-            assert rec_data["eligible_colleges"][0]["min_cutoff"] == 98.5
+            assert rec_data["eligible_colleges"][0] == {
+                "college": "Pune Institute of Computer Technology",
+                "college_code": "06271",
+                "branch": "Computer Engineering",
+                "branch_code": "0627124510",
+                "division": "Pune Division",
+                "status": "Un-Aided",
+                "min_cutoff": 98.5,
+                "max_cutoff": 99.1234567,
+                "best_merit_rank": 500,
+                "closing_merit_rank": 600,
+            }
+
+            # Exact 7-decimal Decimal boundary check: 99.1234566 excludes COEP (99.1234567),
+            # whereas 99.1234567 includes COEP.
+            below_boundary = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "99.1234566",
+                    "category": "GOPENS",
+                    "branch": "All",
+                    "division": "All",
+                    "institute_type": "Government",
+                },
+            )
+            assert below_boundary.status_code == 200
+            assert below_boundary.json()["count"] == 0
+
+            at_boundary = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "99.1234567",
+                    "category": "GOPENS",
+                    "branch": "All",
+                    "division": "All",
+                    "institute_type": "Government",
+                },
+            )
+            assert at_boundary.status_code == 200
+            assert at_boundary.json()["count"] == 1
+            assert at_boundary.json()["eligible_colleges"][0]["branch_code"] == "1600624510"
+
+            # Search by name, branch code, and SQL wildcard characters
+            by_name = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "100",
+                    "category": "GOPENS",
+                    "branch": "All",
+                    "division": "All",
+                    "search": "COEP",
+                },
+            )
+            assert by_name.status_code == 200
+            assert [r["branch_code"] for r in by_name.json()["eligible_colleges"]] == ["1600624510"]
+
+            by_code = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "100",
+                    "category": "GOPENS",
+                    "branch": "All",
+                    "division": "All",
+                    "search": "0627124510",
+                },
+            )
+            assert by_code.status_code == 200
+            assert [r["branch_code"] for r in by_code.json()["eligible_colleges"]] == ["0627124510"]
+
+            wildcard_escaped = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "100",
+                    "category": "GOPENS",
+                    "branch": "All",
+                    "division": "All",
+                    "search": "%",
+                },
+            )
+            assert wildcard_escaped.status_code == 200
+            assert wildcard_escaped.json()["count"] == 0
+
+            # Sort modes: max_cutoff_desc vs min_cutoff_desc vs closest_match
+            sort_min = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "99.5",
+                    "category": "GOPENS",
+                    "branch": "All",
+                    "division": "All",
+                    "sort_by": "min_cutoff_desc",
+                },
+            )
+            assert sort_min.status_code == 200
+            assert [r["branch_code"] for r in sort_min.json()["eligible_colleges"]] == [
+                "1600624510",
+                "0627124510",
+            ]
+
+            sort_closest = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "99.1234567",
+                    "category": "GOPENS",
+                    "branch": "All",
+                    "division": "All",
+                    "sort_by": "closest_match",
+                },
+            )
+            assert sort_closest.status_code == 200
+            assert [r["branch_code"] for r in sort_closest.json()["eligible_colleges"]] == [
+                "0627124510",
+                "1600624510",
+            ]
 
             # Pagination page=2 returns empty list with accurate count
             rec_page2 = await client.get(
@@ -348,6 +484,7 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             assert cat_filters.status_code == 200
             assert cat_filters.json()["categories"] == ["GOPENS"]
             assert cat_filters.json()["years"] == [2025, 2024, 2023]
+            assert cat_filters.json()["institute_types"] == ["Government", "Autonomous", "Un-Aided"]
 
             # Saved list create + 409 duplicate + multi-item bulk reorder
             for code in ("0627124510", "0627124610", "0627137210"):

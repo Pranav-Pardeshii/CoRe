@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.modules.catalog.institute_types import extract_available_institute_types
 from backend.app.modules.catalog.models import AdmissionCutoff, Branch, College
 from backend.app.modules.catalog.schemas import CatalogFiltersResponse
 
@@ -76,6 +77,12 @@ class CatalogRepository:
         levels_res = await session.execute(
             select(AdmissionCutoff.level).distinct().order_by(AdmissionCutoff.level.asc())
         )
+        statuses_res = await session.execute(
+            select(College.status)
+            .where(College.status.is_not(None), College.status != "")
+            .distinct()
+        )
+        distinct_statuses = [str(row[0]) for row in statuses_res.all() if row[0] is not None]
 
         response = CatalogFiltersResponse(
             categories=[str(row[0]) for row in categories_res.all()],
@@ -83,6 +90,7 @@ class CatalogRepository:
             divisions=[str(row[0]) for row in divisions_res.all() if row[0] is not None],
             years=[int(row[0]) for row in years_res.all()],
             levels=[str(row[0]) for row in levels_res.all()],
+            institute_types=extract_available_institute_types(distinct_statuses),
         )
         _filters_cache = (now, response)
         return response
