@@ -30,8 +30,8 @@ CoRe turns multi-hundred-page Maharashtra MHT-CET engineering cutoff PDFs into a
 
 | Dataset Scope (`cutoffs_flat.csv`) | Catalog & Seat Coverage (Live API) | Automated Test Suite | Production Hosting |
 |---|---|---|---|
-| **277,424** Stage I & II cutoff rows | **95** decoded CAP seat categories | **82** Backend & ETL unit tests (`pytest`) | **Vercel** (React 19 SPA) |
-| **386** colleges · **2,371** branch codes | **6** Maharashtra DTE divisions | **26** Frontend unit & flow tests (`vitest`) | **Amazon ECS Express** (Fargate + ECR) |
+| **277,424** Stage I & II cutoff rows | **95** decoded CAP seat categories | **88** Backend & ETL unit tests (`pytest`) | **Vercel** (React 19 SPA) |
+| **386** colleges · **2,371** branch codes | **6** Maharashtra DTE divisions | **27** Frontend unit & flow tests (`vitest`) | **Amazon ECS Express** (Fargate + ECR) |
 | **2,260** active Stage I offerings (`2024–2025`) | **4** years (`2022–2025`) · **5** seat levels | **2** MySQL 8.0 integration & migration tests | **Amazon RDS** (MySQL 8.0) + **Secrets Manager** |
 
 ---

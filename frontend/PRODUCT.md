@@ -38,9 +38,9 @@ CoRe turns official historical Stage I CAP cutoff records into a calm, fast, tru
   - **Seat Category:** Keyboard-navigable searchable selector displaying decoded plain-English meaning alongside the official CAP code (e.g., `GOPENS — General, Open, State Level`). Defaults to `GOPENS` (if present in `/catalog/filters`, else `All`). Selecting `All` displays a clear inline advisory: *"Showing all seat types combined (General, Reserved, Defence, PWD, and Orphan). Pick your exact category for accurate eligibility."*
   - **Preferred Branch (optional):** Defaults to `All`; keyboard-navigable searchable list from `/catalog/filters`.
   - **Maharashtra Division (optional):** Defaults to `All`; lists divisions from `/catalog/filters` (`Amravati Division`, `Aurangabad Division`, `Mumbai Division`, `Nagpur Division`, `Nashik Division`, `Pune Division`).
-  - **Institute Type (optional):** Non-exclusive attribute filter (`All`, `Government`, `Autonomous`, `University`, `Minority`, `Private / Unaided`) covering 100% of catalog colleges.
+  - **Institute Type (optional):** Non-exclusive attribute filter (`All`, `Government`, `Autonomous`, `University`, `Minority`, `Un-Aided`) covering 100% of catalog colleges.
   - **College or Choice Code Search (optional):** Filters matching college names or 10-digit DTE choice codes directly on the backend.
-  - **Sort Order:** Supports Highest Cutoff First (`max_cutoff_desc`), Safest Match First (`min_cutoff_asc`), and College Name (`name_asc`).
+  - **Sort Order:** Supports Highest Peak Cutoff (max_cutoff_desc), Highest Floor Cutoff (min_cutoff_desc), and Closest to My Score (closest_match).
 - **Execution:** `GET /recommender/` with `page` (`>= 1`) and `page_size` (`5`–`30`, user-selectable `10 / 20 / 30`).
 - **Output & Ranking:**
   - Displays total matching choices (`count`) ordered by the selected sort mode.
@@ -80,11 +80,12 @@ CoRe turns official historical Stage I CAP cutoff records into a calm, fast, tru
    - `OHU_HU`: Other than Home University Candidate — Home University Seat
    - `OHU_OHU`: Other than Home University Candidate — Other than Home University Seat
 3. **Backend Contract:**
-   - `GET /catalog/filters` -> `{ categories, branches, divisions, years, levels }` (`Cache-Control: public, max-age=3600`).
-   - `GET /recommender/` -> `{ eligible_colleges: [{ college, branch, branch_code, min_cutoff, max_cutoff }], count }`.
+   - `GET /catalog/filters` -> `{ categories, branches, divisions, years, levels, institute_types }` (`Cache-Control: public, max-age=3600`).
+   - `GET /recommender/` -> `{ eligible_colleges: [{ college, college_code, branch, branch_code, division, status, min_cutoff, max_cutoff, best_merit_rank, closing_merit_rank }], count }`.
    - `GET /trends/` -> `{ branch_code, count, trends: [{ year, round, level, percentile }] }`.
    - `GET /saved-lists/` -> `{ saved_list: [{ id, college_code, branch_code, college_name, branch_name }] }`.
    - `POST /auth/login` uses `application/x-www-form-urlencoded` (`username`, `password`); `POST /auth/register` uses JSON (`{ username, password }`).
+   - `POST /saved-lists/bulk`: Atomically import up to 100 branch codes from guest local draft; returns `{imported, skipped_duplicates, skipped_limit, invalid_codes}`.
    - CORS: Backend `CORE_CORS_ORIGINS` must include the React dev/production origin.
 
 ---
@@ -93,7 +94,7 @@ CoRe turns official historical Stage I CAP cutoff records into a calm, fast, tru
 
 ### Tone
 - **Calm, factual, encouraging, plain Indian English** tailored to Maharashtra engineering admissions.
-- Concise labels; zero slang, zero exclamation spam (`"Bingo!"` from backend messages is never surfaced in the UI).
+- Concise labels; zero slang, zero exclamation spam.
 
 ### Hard Ban on Technical Jargon
 **Never display any of the following words or codes anywhere in user-facing UI, tooltips, or error banners:**

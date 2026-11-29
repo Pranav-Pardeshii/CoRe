@@ -8,7 +8,7 @@ CoRe helps MHT-CET engineering aspirants in Maharashtra explore eligible college
 
 1. **College Recommender (`GET /recommender/`)**:
    - Filters Stage I cutoffs across the latest 2 distinct admission years in MySQL (or `CORE_RECOMMENDER_YEARS`).
-   - Supports `All` wildcard for `category`, `branch`, `division`, and `institute_type` (multi-attribute classification tags: `Government`, `Autonomous`, `University`, `Minority`, `Private / Unaided`), plus `search` matching college names or 10-digit DTE choice codes and `sort_by` (`max_cutoff_desc`, `min_cutoff_asc`, `name_asc`).
+   - Supports `All` wildcard for `category`, `branch`, `division`, and `institute_type` (multi-attribute classification tags: `Government`, `Autonomous`, `University`, `Minority`, `Un-Aided`), plus `search` matching college names or 10-digit DTE choice codes and `sort_by` (`max_cutoff_desc`, `min_cutoff_desc`, `closest_match`).
    - Evaluates eligibility via `MIN(percentile) <= user_percentile` per `(college_name, branch_name, branch_code)` using exact `Decimal` comparison.
    - Returns `college_code`, `min_cutoff`, `max_cutoff`, `division`, `status`, `best_merit_rank`, `closing_merit_rank`, and total match count with single-query windowed pagination (`page >= 1`, `5 <= page_size <= 30`).
 2. **Catalog Filters (`GET /catalog/filters`)**:
