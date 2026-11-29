@@ -9,7 +9,11 @@ from backend.app.infrastructure.database.session import get_db_session
 from backend.app.main import create_app
 from backend.app.modules.catalog.repository import BranchCollegeInfo
 from backend.app.modules.saved_lists.repository import SavedListRepository
-from backend.app.modules.saved_lists.schemas import SavedListItemOut, SavedListReorderRequest
+from backend.app.modules.saved_lists.schemas import (
+    SavedListBulkCreateRequest,
+    SavedListItemOut,
+    SavedListReorderRequest,
+)
 from backend.app.modules.saved_lists.service import MAX_SAVED_LIST_ITEMS, SavedListService
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -236,3 +240,108 @@ def test_saved_list_rate_limit_enforces_per_user_budget(test_settings: Settings)
         # Separate user still has an independent budget
         other_resp = client.get("/saved-lists/", headers={"Authorization": f"Bearer {other_token}"})
         assert other_resp.status_code == 200
+
+
+async def test_bulk_create_items_order_duplicates_cap_invalid() -> None:
+    repo = AsyncMock()
+    catalog_repo = AsyncMock()
+
+    repo.lock_user_for_update.return_value = True
+    repo.get_count_and_max_sort_order.return_value = (0, None)
+    repo.get_owned_branch_codes.return_value = {"0627124510"}  # already owned
+
+    catalog_repo.get_branches_with_colleges.return_value = {
+        "0627124610": BranchCollegeInfo(
+            college_code="06271", college_name="COEP", branch_name="Mechanical"
+        ),
+    }
+
+    session = AsyncMock()
+    service = SavedListService(repository=repo, catalog_repository=catalog_repo)
+
+    # codes: 0627124510 (dup), 0627124610 (valid), NOTINCATALOG (invalid)
+    result = await service.bulk_create_items(
+        session,
+        user_id=5,
+        branch_codes=["0627124510", "0627124610", "NOTINCATALOG"],
+    )
+
+    assert result.imported == 1
+    assert result.skipped_duplicates == 1
+    assert result.invalid_codes == 1
+    assert result.skipped_limit == 0
+    repo.create_item.assert_awaited_once_with(
+        session,
+        user_id=5,
+        college_code="06271",
+        branch_code="0627124610",
+        college_name="COEP",
+        branch_name="Mechanical",
+        sort_order=1,
+    )
+    session.commit.assert_awaited_once()
+
+
+async def test_bulk_create_items_enforces_100_item_cap() -> None:
+    repo = AsyncMock()
+    catalog_repo = AsyncMock()
+
+    repo.lock_user_for_update.return_value = True
+    repo.get_count_and_max_sort_order.return_value = (99, 99)
+    repo.get_owned_branch_codes.return_value = set()
+
+    # Provide 2 valid codes but cap is 100; only 1 slot left
+    catalog_repo.get_branches_with_colleges.return_value = {
+        "CODE_A": BranchCollegeInfo(college_code="06271", college_name="COEP", branch_name="CSE"),
+        "CODE_B": BranchCollegeInfo(college_code="06271", college_name="COEP", branch_name="IT"),
+    }
+
+    session = AsyncMock()
+    service = SavedListService(repository=repo, catalog_repository=catalog_repo)
+
+    result = await service.bulk_create_items(session, user_id=5, branch_codes=["CODE_A", "CODE_B"])
+
+    assert result.imported == 1
+    assert result.skipped_limit == 1
+    assert repo.create_item.await_count == 1
+    session.commit.assert_awaited_once()
+
+
+async def test_bulk_create_items_user_lock_verified() -> None:
+    repo = AsyncMock()
+    catalog_repo = AsyncMock()
+    repo.lock_user_for_update.return_value = False  # user not found
+    session = AsyncMock()
+    service = SavedListService(repository=repo, catalog_repository=catalog_repo)
+
+    with pytest.raises(UnauthorizedError):
+        await service.bulk_create_items(session, user_id=99, branch_codes=["CODE_A"])
+    session.rollback.assert_awaited_once()
+
+
+def test_bulk_endpoint_requires_auth(test_settings: Settings) -> None:
+    app = create_app(
+        settings=test_settings,
+        database_url_override="mysql+asyncmy://u:p@localhost:3306/core_test",
+    )
+    mock_session = AsyncMock()
+
+    async def override_db():
+        yield mock_session
+
+    app.dependency_overrides[get_db_session] = override_db
+
+    with TestClient(app) as client:
+        # Unauthenticated -> 401
+        resp = client.post("/saved-lists/bulk", json={"branch_codes": ["0627124510"]})
+        assert resp.status_code == 401
+
+
+def test_saved_list_bulk_schema_deduplication() -> None:
+    req = SavedListBulkCreateRequest(branch_codes=["A", " B ", "A", "C", "B"])
+    assert req.branch_codes == ["A", "B", "C"]
+
+
+def test_saved_list_bulk_schema_rejects_all_blank() -> None:
+    with pytest.raises(ValidationError):
+        SavedListBulkCreateRequest(branch_codes=["  ", ""])

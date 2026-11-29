@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class SavedListCreateRequest(BaseModel):
@@ -41,3 +41,33 @@ class SavedListMessageResponse(BaseModel):
     """Generic message response for saved-list mutations."""
 
     message: str
+
+
+class SavedListBulkCreateRequest(BaseModel):
+    """Request payload for bulk-importing guest local draft branch codes."""
+
+    branch_codes: list[str] = Field(min_length=1, max_length=100)
+
+    @field_validator("branch_codes")
+    @classmethod
+    def deduplicate_and_strip(cls, value: list[str]) -> list[str]:
+        """Strip whitespace, drop blank strings, and deduplicate preserving first-seen order."""
+        seen: set[str] = set()
+        result: list[str] = []
+        for code in value:
+            stripped = code.strip()
+            if stripped and stripped not in seen:
+                seen.add(stripped)
+                result.append(stripped)
+        if not result:
+            raise ValueError("branch_codes must contain at least one non-blank code.")
+        return result
+
+
+class SavedListBulkCreateResponse(BaseModel):
+    """Summary of a bulk import operation."""
+
+    imported: int
+    skipped_duplicates: int
+    skipped_limit: int
+    invalid_codes: int

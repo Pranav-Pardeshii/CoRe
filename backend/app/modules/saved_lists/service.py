@@ -10,6 +10,7 @@ from backend.app.core.exceptions import (
 from backend.app.modules.catalog.repository import CatalogRepository
 from backend.app.modules.saved_lists.repository import SavedListRepository
 from backend.app.modules.saved_lists.schemas import (
+    SavedListBulkCreateResponse,
     SavedListMessageResponse,
     SavedListResponse,
 )
@@ -116,7 +117,7 @@ class SavedListService:
             await session.rollback()
             raise
 
-        return SavedListMessageResponse(message="Item deleted successfully!")
+        return SavedListMessageResponse(message="Item deleted successfully.")
 
     async def reorder(
         self,
@@ -161,3 +162,76 @@ class SavedListService:
     ) -> SavedListResponse:
         saved_items = await self._repository.list_items(session, user_id)
         return SavedListResponse(saved_list=saved_items)
+
+    async def bulk_create_items(
+        self,
+        session: AsyncSession,
+        *,
+        user_id: int,
+        branch_codes: list[str],
+    ) -> SavedListBulkCreateResponse:
+        """Atomically import multiple branch codes in one transaction.
+
+        Iterates codes in exact user priority order:
+        - already owned -> skipped_duplicates
+        - not found in catalog -> invalid_codes
+        - count >= cap -> skipped_limit
+        - otherwise -> create SavedListItem, increment imported
+        Commits once; rolls back entirely on any unexpected error.
+        """
+        try:
+            user_exists = await self._repository.lock_user_for_update(session, user_id)
+            if not user_exists:
+                await session.rollback()
+                raise UnauthorizedError("User account not found.")
+
+            current_count, max_sort_order = await self._repository.get_count_and_max_sort_order(
+                session, user_id
+            )
+            owned_branch_codes = await self._repository.get_owned_branch_codes(session, user_id)
+            catalog_map = await self._catalog_repository.get_branches_with_colleges(
+                session, branch_codes
+            )
+
+            next_sort_order = 1 if max_sort_order is None else max_sort_order + 1
+            imported = 0
+            skipped_duplicates = 0
+            skipped_limit = 0
+            invalid_codes = 0
+
+            for code in branch_codes:
+                if code in owned_branch_codes:
+                    skipped_duplicates += 1
+                elif code not in catalog_map:
+                    invalid_codes += 1
+                elif current_count >= MAX_SAVED_LIST_ITEMS:
+                    skipped_limit += 1
+                else:
+                    branch_info = catalog_map[code]
+                    await self._repository.create_item(
+                        session,
+                        user_id=user_id,
+                        college_code=branch_info.college_code,
+                        branch_code=code,
+                        college_name=branch_info.college_name,
+                        branch_name=branch_info.branch_name,
+                        sort_order=next_sort_order,
+                    )
+                    owned_branch_codes.add(code)
+                    next_sort_order += 1
+                    current_count += 1
+                    imported += 1
+
+            await session.commit()
+        except AppError:
+            raise
+        except Exception:
+            await session.rollback()
+            raise
+
+        return SavedListBulkCreateResponse(
+            imported=imported,
+            skipped_duplicates=skipped_duplicates,
+            skipped_limit=skipped_limit,
+            invalid_codes=invalid_codes,
+        )

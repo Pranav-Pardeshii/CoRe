@@ -543,6 +543,40 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             ]
             assert [item["id"] for item in reordered_items] == [id3, id1, id2]
 
-            assert (
-                await client.delete(f"/saved-lists/{id1}", headers=alice_headers)
-            ).status_code == 200
+            del_resp = await client.delete(f"/saved-lists/{id1}", headers=alice_headers)
+            assert del_resp.status_code == 200
+            assert del_resp.json() == {"message": "Item deleted successfully."}
+
+            # Bulk import endpoint: test with Bob (import, duplicate, invalid code)
+            bulk_resp = await client.post(
+                "/saved-lists/bulk",
+                json={"branch_codes": ["0627124510", "0627124610", "INVALID999"]},
+                headers=bob_headers,
+            )
+            assert bulk_resp.status_code == 200
+            assert bulk_resp.json() == {
+                "imported": 2,
+                "skipped_duplicates": 0,
+                "skipped_limit": 0,
+                "invalid_codes": 1,
+            }
+
+            bob_saved = (await client.get("/saved-lists/", headers=bob_headers)).json()[
+                "saved_list"
+            ]
+            assert len(bob_saved) == 2
+            assert [item["branch_code"] for item in bob_saved] == ["0627124510", "0627124610"]
+
+            # Second bulk import with existing code -> skipped_duplicates incremented
+            bulk_dup_resp = await client.post(
+                "/saved-lists/bulk",
+                json={"branch_codes": ["0627124510", "0627137210"]},
+                headers=bob_headers,
+            )
+            assert bulk_dup_resp.status_code == 200
+            assert bulk_dup_resp.json() == {
+                "imported": 1,
+                "skipped_duplicates": 1,
+                "skipped_limit": 0,
+                "invalid_codes": 0,
+            }

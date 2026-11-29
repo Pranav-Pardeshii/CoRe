@@ -45,4 +45,40 @@ All endpoints require `Authorization: Bearer <token>` and are rate-limited per a
 - `GET /saved-lists/` -> `200 OK`: `{"saved_list": [{"id": int, "college_code": str, "branch_code": str, "college_name": str, "branch_name": str}]}`
 - `POST /saved-lists/` -> Body `{"branch_code": str}` -> `200 OK`: `{"message": "Item saved successfully."}` (`409` `"Item is already in your saved list."`, `400` `"Invalid branch code."` or 100-item limit)
 - `PUT /saved-lists/` -> Body `{"ordered_list": [int, ...]}` -> `200 OK`: `{"message": "Saved list reordered successfully."}` (`422` on duplicate IDs in payload, `400` `"Invalid reorder payload."` on mismatched/non-owned IDs)
-- `DELETE /saved-lists/{id}` -> `200 OK`: `{"message": "Item deleted successfully!"}` (`404` `"Saved item not found."` if not found or not owned)
+- `POST /saved-lists/bulk`
+
+### `POST /saved-lists/bulk`
+
+Atomically import multiple branch codes from a guest local draft in a single transaction. Bypasses the per-request 429 self-DoS that sequential single-item POSTs would cause.
+
+**Auth:** Required (Bearer JWT)
+**Rate limit:** Subject to `SAVED_LIST_RATE_LIMIT` (counted as one request)
+
+**Request body:**
+```json
+{
+  "branch_codes": ["0627124510", "0301219110"]
+}
+```
+- `branch_codes`: 1–100 items. Whitespace is stripped; blank strings and duplicates are silently removed (first-seen order preserved).
+
+**Response `200 OK`:**
+```json
+{
+  "imported": 2,
+  "skipped_duplicates": 0,
+  "skipped_limit": 0,
+  "invalid_codes": 0
+}
+```
+
+| Field | Description |
+|---|---|
+| `imported` | Number of branch codes successfully added |
+| `skipped_duplicates` | Already present in the saved list |
+| `skipped_limit` | 100-item cap reached before these could be added |
+| `invalid_codes` | Branch codes not found in the catalog |
+
+**Errors:** `401 Unauthorized`, `422 Unprocessable Entity` (empty list)
+
+- `DELETE /saved-lists/{id}` -> `200 OK`: `{"message": "Item deleted successfully."}` (`404` `"Saved item not found."` if not found or not owned)

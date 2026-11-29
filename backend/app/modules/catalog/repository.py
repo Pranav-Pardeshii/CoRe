@@ -50,6 +50,34 @@ class CatalogRepository:
             branch_name=row[2],
         )
 
+    async def get_branches_with_colleges(
+        self,
+        session: AsyncSession,
+        branch_codes: list[str],
+    ) -> dict[str, BranchCollegeInfo]:
+        """Fetch requested branches in a single IN query. Returns dict keyed by branch_code."""
+        if not branch_codes:
+            return {}
+        stmt = (
+            select(
+                Branch.branch_code,
+                College.college_code,
+                College.college_name,
+                Branch.branch_name,
+            )
+            .join(Branch, Branch.college_code == College.college_code)
+            .where(Branch.branch_code.in_(branch_codes))
+        )
+        result = await session.execute(stmt)
+        return {
+            row[0]: BranchCollegeInfo(
+                college_code=row[1],
+                college_name=row[2],
+                branch_name=row[3],
+            )
+            for row in result.all()
+        }
+
     async def get_filter_options(self, session: AsyncSession) -> CatalogFiltersResponse:
         """Fetch sorted distinct filter options from MySQL with an in-process 600s TTL cache."""
         global _filters_cache

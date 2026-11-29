@@ -5,6 +5,8 @@ from backend.app.core.rate_limit import enforce_saved_list_rate_limit
 from backend.app.core.security import get_current_user_id
 from backend.app.infrastructure.database.session import get_db_session
 from backend.app.modules.saved_lists.schemas import (
+    SavedListBulkCreateRequest,
+    SavedListBulkCreateResponse,
     SavedListCreateRequest,
     SavedListMessageResponse,
     SavedListReorderRequest,
@@ -18,6 +20,19 @@ router = APIRouter(
     dependencies=[Depends(enforce_saved_list_rate_limit)],
 )
 _saved_list_service = SavedListService()
+
+
+@router.post("/bulk", response_model=SavedListBulkCreateResponse)
+async def bulk_create_items(
+    bulk_request: SavedListBulkCreateRequest,
+    session: AsyncSession = Depends(get_db_session),
+    current_user_id: int = Depends(get_current_user_id),
+) -> SavedListBulkCreateResponse:
+    return await _saved_list_service.bulk_create_items(
+        session,
+        user_id=current_user_id,
+        branch_codes=bulk_request.branch_codes,
+    )
 
 
 @router.post("/", response_model=SavedListMessageResponse)

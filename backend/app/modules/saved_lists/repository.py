@@ -26,6 +26,16 @@ class SavedListRepository:
         row = (await session.execute(stmt)).one()
         return int(row[0] or 0), row[1]
 
+    async def get_owned_branch_codes(self, session: AsyncSession, user_id: int) -> set[str]:
+        """Fetch branch_code values already saved by this user under a row lock."""
+        stmt = (
+            select(SavedListItem.branch_code)
+            .where(SavedListItem.user_id == user_id)
+            .with_for_update()
+        )
+        result = await session.execute(stmt)
+        return {str(row[0]) for row in result.all()}
+
     async def create_item(
         self,
         session: AsyncSession,
