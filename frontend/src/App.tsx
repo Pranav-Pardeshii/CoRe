@@ -110,26 +110,32 @@ export function App() {
   }
 
   async function handleToggleSave(college: EligibleCollege) {
-    if (!isAuthenticated) {
-      setAuthModalOpen(true);
-      return;
-    }
-
-    const existing = shortlist.getSavedMatch(college.college, college.branch);
+    const existing = shortlist.getSavedMatch(
+      college.branch_code,
+      college.college,
+      college.branch,
+    );
     setSavingBranchCode(college.branch_code);
     try {
       if (existing) {
         await shortlist.removeItem(existing.item.id);
         showToast("Removed from your Option Form.", "ok");
       } else {
-        await shortlist.addItem(college.branch_code);
-        showToast("Saved to your Option Form.", "ok");
+        await shortlist.addItem(college);
+        showToast(
+          isAuthenticated
+            ? "Saved to your Option Form."
+            : "Saved to your Option Form on this device.",
+          "ok",
+        );
       }
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
         if (!err.isUnauthorized) {
           showToast(err.message, "error");
         }
+      } else if (err instanceof Error && err.message) {
+        showToast(err.message, "error");
       } else {
         showToast("Couldn't update your shortlist right now.", "error");
       }
@@ -239,11 +245,17 @@ export function App() {
           <ShortlistView
             items={shortlist.items}
             isLoading={shortlist.isLoading}
+            isReordering={shortlist.isReordering}
             errorMessage={shortlistErrorMessage}
             onRetry={() => void shortlist.refetch()}
             onReorder={shortlist.reorderItems}
             onRemove={shortlist.removeItem}
             onBrowseExplorer={() => setActiveView("explorer")}
+            onOpenAuthModal={() => setAuthModalOpen(true)}
+            localDraftCount={shortlist.localDraftCount}
+            isImportingDraft={shortlist.isImportingDraft}
+            onImportLocalDraft={shortlist.importLocalDraft}
+            onDiscardLocalDraft={shortlist.discardLocalDraft}
           />
         )}
       </main>

@@ -62,7 +62,7 @@ export function Header({
               <BookmarkCheck size={15} />
               <span className="sm:hidden">Shortlist</span>
               <span className="hidden sm:inline">My Shortlist</span>
-              {isAuthenticated && (
+              {savedCount > 0 && (
                 <span className="tabular-nums rounded-full bg-accent-tint px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent">
                   {savedCount}
                 </span>

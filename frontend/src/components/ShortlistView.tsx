@@ -20,39 +20,70 @@ import { useState } from "react";
 import { ApiClientError } from "../api/errors";
 import type { SavedListItem } from "../api/types";
 import { useAuth } from "../context/AuthContext";
-import { MAX_SHORTLIST_ITEMS } from "../hooks/useSavedShortlist";
+import { type ImportLocalDraftResult, MAX_SHORTLIST_ITEMS } from "../hooks/useSavedShortlist";
 import { buildShortlistCsv } from "../lib/formatters";
-import { AuthPanel } from "./AuthPanel";
 
 interface ShortlistViewProps {
   items: SavedListItem[];
   isLoading: boolean;
+  isReordering?: boolean;
   errorMessage: string | null;
   onRetry: () => void;
   onReorder: (orderedIds: number[]) => Promise<unknown>;
   onRemove: (itemId: number) => Promise<unknown>;
   onBrowseExplorer: () => void;
+  onOpenAuthModal?: () => void;
+  localDraftCount?: number;
+  isImportingDraft?: boolean;
+  onImportLocalDraft?: () => Promise<ImportLocalDraftResult>;
+  onDiscardLocalDraft?: () => void;
 }
 
 interface SortableRowProps {
   item: SavedListItem;
   index: number;
   total: number;
+  isReordering: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onRemove: () => void;
+}
+
+function formatImportSummary(result: ImportLocalDraftResult): string {
+  const { imported, skippedDuplicates, skippedLimit, failed } = result;
+  const segments: string[] = [];
+
+  if (imported > 0) {
+    segments.push(`Added ${imported} ${imported === 1 ? "choice" : "choices"} to your account`);
+  }
+  if (skippedDuplicates > 0) {
+    segments.push(`${skippedDuplicates} already saved`);
+  }
+  if (skippedLimit > 0) {
+    segments.push(`${skippedLimit} kept on this device (${MAX_SHORTLIST_ITEMS}-choice limit reached)`);
+  }
+  if (failed > 0) {
+    segments.push(`${failed} couldn't be saved right now and stayed on this device`);
+  }
+
+  if (segments.length === 0) {
+    return "Your Option Form is up to date.";
+  }
+  return `${segments.join(" · ")}.`;
 }
 
 function SortableShortlistRow({
   item,
   index,
   total,
+  isReordering,
   onMoveUp,
   onMoveDown,
   onRemove,
 }: SortableRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
+    disabled: isReordering,
   });
 
   const style: React.CSSProperties = {
@@ -71,10 +102,11 @@ function SortableShortlistRow({
       <div className="flex min-w-0 items-start gap-3">
         <button
           type="button"
+          disabled={isReordering}
           aria-label={`Drag to reorder preference ${index + 1}`}
           {...attributes}
           {...listeners}
-          className="no-print mt-0.5 hidden h-9 w-8 shrink-0 cursor-grab items-center justify-center rounded text-ink-muted hover:bg-recessed hover:text-ink active:cursor-grabbing sm:flex"
+          className="no-print mt-0.5 hidden h-9 w-8 shrink-0 cursor-grab items-center justify-center rounded text-ink-muted hover:bg-recessed hover:text-ink active:cursor-grabbing disabled:opacity-40 sm:flex"
         >
           <GripVertical size={16} />
         </button>
@@ -84,6 +116,11 @@ function SortableShortlistRow({
         </span>
 
         <div className="min-w-0">
+          {item.branch_code && (
+            <div className="tabular-nums font-mono text-[12px] font-medium text-ink-muted">
+              Choice Code: {item.branch_code}
+            </div>
+          )}
           <div className="text-[14.5px] font-semibold leading-snug text-ink">
             {item.college_name}
           </div>
@@ -94,7 +131,7 @@ function SortableShortlistRow({
       <div className="no-print flex items-center justify-end gap-1.5">
         <button
           type="button"
-          disabled={index === 0}
+          disabled={isReordering || index === 0}
           aria-label={`Move ${item.college_name} up`}
           onClick={onMoveUp}
           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] border border-rule-strong bg-surface text-ink hover:bg-hover disabled:opacity-40"
@@ -103,7 +140,7 @@ function SortableShortlistRow({
         </button>
         <button
           type="button"
-          disabled={index === total - 1}
+          disabled={isReordering || index === total - 1}
           aria-label={`Move ${item.college_name} down`}
           onClick={onMoveDown}
           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] border border-rule-strong bg-surface text-ink hover:bg-hover disabled:opacity-40"
@@ -112,9 +149,10 @@ function SortableShortlistRow({
         </button>
         <button
           type="button"
+          disabled={isReordering}
           aria-label={`Remove ${item.college_name} from shortlist`}
           onClick={onRemove}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] border border-danger/30 bg-surface text-danger hover:bg-danger-tint"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] border border-danger/30 bg-surface text-danger hover:bg-danger-tint disabled:opacity-40"
         >
           <Trash2 size={16} />
         </button>
@@ -126,52 +164,38 @@ function SortableShortlistRow({
 export function ShortlistView({
   items,
   isLoading,
+  isReordering = false,
   errorMessage,
   onRetry,
   onReorder,
   onRemove,
   onBrowseExplorer,
+  onOpenAuthModal,
+  localDraftCount = 0,
+  isImportingDraft = false,
+  onImportLocalDraft,
+  onDiscardLocalDraft,
 }: ShortlistViewProps) {
   const { isAuthenticated, username } = useAuth();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [importSummary, setImportSummary] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  if (!isAuthenticated) {
-    return (
-      <section aria-label="CAP Option Form Shortlist" className="py-4 sm:py-8">
-        <div className="mx-auto flex max-w-4xl flex-col items-center gap-6 md:flex-row md:items-start md:justify-between">
-          <div className="max-w-md space-y-2.5 pt-1">
-            <p className="text-[11.5px] font-semibold tracking-[0.05em] text-accent uppercase">
-              CAP Option Form Planner
-            </p>
-            <h1 className="font-display text-[26px] font-semibold leading-tight text-ink sm:text-[30px]">
-              Order your MHT-CET preferences with confidence
-            </h1>
-            <p className="text-[14px] leading-relaxed text-ink-secondary">
-              Save up to {MAX_SHORTLIST_ITEMS} college and branch choices, drag or tap to set your
-              exact preference order, and download or print your Option Form before visiting the
-              CET Cell portal.
-            </p>
-          </div>
-          <AuthPanel
-            title="Sign in or create an account"
-            subtitle="Keep your CAP preference list saved across your devices and sessions."
-          />
-        </div>
-      </section>
-    );
-  }
-
   async function commitOrder(nextList: SavedListItem[]) {
+    if (isReordering) {
+      return;
+    }
     setActionError(null);
     try {
       await onReorder(nextList.map((item) => item.id));
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
+        setActionError(err.message);
+      } else if (err instanceof Error && err.message) {
         setActionError(err.message);
       } else {
         setActionError("Couldn't update preference order right now. Please try again.");
@@ -180,6 +204,7 @@ export function ShortlistView({
   }
 
   function handleDragEnd(event: DragEndEvent) {
+    if (isReordering) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const oldIndex = items.findIndex((i) => i.id === active.id);
@@ -189,6 +214,7 @@ export function ShortlistView({
   }
 
   function handleStepMove(index: number, delta: -1 | 1) {
+    if (isReordering) return;
     const target = index + delta;
     if (target < 0 || target >= items.length) return;
     void commitOrder(arrayMove(items, index, target));
@@ -201,10 +227,33 @@ export function ShortlistView({
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
         setActionError(err.message);
+      } else if (err instanceof Error && err.message) {
+        setActionError(err.message);
       } else {
         setActionError("Couldn't remove that item right now. Please try again.");
       }
     }
+  }
+
+  async function handleImportDraft() {
+    if (!onImportLocalDraft || isImportingDraft) return;
+    setActionError(null);
+    setImportSummary(null);
+    try {
+      const result = await onImportLocalDraft();
+      setImportSummary(formatImportSummary(result));
+    } catch (err: unknown) {
+      if (err instanceof ApiClientError) {
+        setActionError(err.message);
+      } else {
+        setActionError("Couldn't import your local choices right now. Please try again.");
+      }
+    }
+  }
+
+  function handleDiscardDraft() {
+    setImportSummary(null);
+    onDiscardLocalDraft?.();
   }
 
   function handleDownloadCsv() {
@@ -228,9 +277,60 @@ export function ShortlistView({
           CoRe — MHT-CET CAP Option Form Preference Sheet
         </h1>
         <p className="mt-1 text-[12px]">
-          Account: {username} · Total preferences: {items.length}
+          {isAuthenticated && username ? `Account: ${username}` : "Saved on this device"} · Total
+          preferences: {items.length}
         </p>
       </div>
+
+      {/* Authenticated local draft import banner */}
+      {isAuthenticated && localDraftCount > 0 && (
+        <div
+          role="region"
+          aria-label="Local draft choices"
+          className="no-print mb-3 flex flex-col gap-3 rounded-[6px] border border-accent/35 bg-accent-tint px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-[13.5px] font-medium text-ink">
+            You have{" "}
+            <span className="tabular-nums font-mono font-semibold">{localDraftCount}</span>{" "}
+            {localDraftCount === 1 ? "choice" : "choices"} saved locally on this device.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isImportingDraft}
+              onClick={() => void handleImportDraft()}
+              className="min-h-[38px] rounded-[4px] bg-accent px-3 py-1.5 text-[12.5px] font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+            >
+              {isImportingDraft ? "Importing…" : "Import into account"}
+            </button>
+            <button
+              type="button"
+              disabled={isImportingDraft}
+              onClick={handleDiscardDraft}
+              className="min-h-[38px] rounded-[4px] border border-rule-strong bg-surface px-3 py-1.5 text-[12.5px] font-medium text-ink-secondary hover:bg-hover hover:text-ink disabled:opacity-60"
+            >
+              Discard local draft
+            </button>
+          </div>
+        </div>
+      )}
+
+      {importSummary && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print mb-3 flex items-center justify-between gap-3 rounded-[6px] border border-safe/35 bg-safe-tint px-4 py-2.5 text-[13px] font-medium text-safe"
+        >
+          <span>{importSummary}</span>
+          <button
+            type="button"
+            onClick={() => setImportSummary(null)}
+            className="text-[12px] font-semibold underline hover:no-underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="print-list-container rounded-[6px] border border-rule-strong bg-surface">
         <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-recessed px-4 py-3.5 sm:px-5">
@@ -267,6 +367,24 @@ export function ShortlistView({
             </div>
           )}
         </div>
+
+        {/* Non-blocking guest mode sync banner */}
+        {!isAuthenticated && items.length > 0 && (
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-canvas px-4 py-2.5 sm:px-5">
+            <p className="text-[12.5px] text-ink-secondary">
+              Saved on this device only. Sign in to sync your Option Form across devices.
+            </p>
+            {onOpenAuthModal && (
+              <button
+                type="button"
+                onClick={onOpenAuthModal}
+                className="min-h-[34px] rounded-[4px] border border-rule-strong bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink hover:bg-hover"
+              >
+                Sign in to sync
+              </button>
+            )}
+          </div>
+        )}
 
         {actionError && (
           <div
@@ -305,13 +423,24 @@ export function ShortlistView({
               Search eligible colleges in the Explorer and tap &ldquo;Save&rdquo; on branches you
               want to include in your CAP preference order.
             </p>
-            <button
-              type="button"
-              onClick={onBrowseExplorer}
-              className="mt-4 min-h-[42px] rounded-[4px] bg-accent px-4 py-2 text-[13.5px] font-semibold text-accent-ink hover:bg-accent-hover"
-            >
-              Open College Explorer
-            </button>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={onBrowseExplorer}
+                className="min-h-[42px] rounded-[4px] bg-accent px-4 py-2 text-[13.5px] font-semibold text-accent-ink hover:bg-accent-hover"
+              >
+                Open College Explorer
+              </button>
+              {!isAuthenticated && onOpenAuthModal && (
+                <button
+                  type="button"
+                  onClick={onOpenAuthModal}
+                  className="min-h-[42px] rounded-[4px] border border-rule-strong bg-surface px-4 py-2 text-[13.5px] font-medium text-ink hover:bg-hover"
+                >
+                  Already have an account? Sign in
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <DndContext
@@ -327,6 +456,7 @@ export function ShortlistView({
                     item={item}
                     index={idx}
                     total={items.length}
+                    isReordering={isReordering}
                     onMoveUp={() => handleStepMove(idx, -1)}
                     onMoveDown={() => handleStepMove(idx, 1)}
                     onRemove={() => void handleDelete(item.id)}

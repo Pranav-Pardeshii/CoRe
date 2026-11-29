@@ -34,6 +34,7 @@ const YEAR_SERIES_COLORS = [
   "oklch(0.390 0.115 262)", // Deep Gazette Indigo (latest)
   "oklch(0.520 0.110 42)", // Burnt Sienna
   "oklch(0.410 0.095 178)", // Spruce Teal
+  "oklch(0.500 0.115 74)", // Warm Ochre
 ];
 
 export function groupTrendsByLevel(trends: readonly TrendPoint[]): {
@@ -310,7 +311,9 @@ export function TrendsSheet({
                           name={`y_${year}`}
                           stroke={YEAR_SERIES_COLORS[idx % YEAR_SERIES_COLORS.length]}
                           strokeWidth={2.25}
-                          strokeDasharray={idx === 1 ? "5 4" : undefined}
+                          strokeDasharray={
+                            idx === 1 ? "5 4" : idx === 3 ? "2 3" : undefined
+                          }
                           dot={{ r: 4 }}
                           activeDot={{ r: 6 }}
                           connectNulls

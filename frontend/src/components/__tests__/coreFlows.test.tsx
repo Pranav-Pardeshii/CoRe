@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../../App";
 import { clearAuthSession, setAuthSession } from "../../api/authSession";
 import { AuthProvider } from "../../context/AuthContext";
-import { buildShortlistCsv } from "../../lib/formatters";
+import { buildShortlistCsv, buildShortlistPlainText } from "../../lib/formatters";
+import { addLocalShortlistItem, clearLocalShortlist, getLocalShortlist } from "../../lib/localShortlist";
 import { parseFiltersFromSearch, serializeFiltersToSearch } from "../../lib/urlFilters";
 import { FilterBar } from "../FilterBar";
 import { ShortlistView } from "../ShortlistView";
@@ -147,21 +149,41 @@ describe("Trends level grouping & Y-axis clamping", () => {
   });
 });
 
-describe("Shortlist reorder & CSV export", () => {
+describe("Shortlist guest mode, authenticated draft import & CSV export", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    clearLocalShortlist();
+    window.history.replaceState(null, "", "/");
+  });
+
   afterEach(() => {
+    vi.unstubAllGlobals();
     act(() => {
       clearAuthSession();
     });
+    clearLocalShortlist();
   });
 
-  it("supports Move Up / Move Down reordering and formats CSV export cleanly", async () => {
+  it("supports Move Up / Move Down reordering, DTE choice codes, and formats CSV export cleanly", async () => {
     setAuthSession({ token: "jwt-abc", username: "meera" });
     const onReorder = vi.fn().mockResolvedValue({ message: "ok" });
     const onRemove = vi.fn().mockResolvedValue({ message: "ok" });
 
     const items = [
-      { id: 101, college_name: "VJTI Mumbai", branch_name: "Computer Engineering" },
-      { id: 102, college_name: "COEP Pune", branch_name: "Information Technology" },
+      {
+        id: 101,
+        college_code: "03012",
+        branch_code: "0301224510",
+        college_name: "VJTI Mumbai",
+        branch_name: "Computer Engineering",
+      },
+      {
+        id: 102,
+        college_code: "06006",
+        branch_code: "0600624610",
+        college_name: "=COEP Pune",
+        branch_name: "Information Technology",
+      },
     ];
 
     render(
@@ -178,14 +200,224 @@ describe("Shortlist reorder & CSV export", () => {
       </AuthProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Move COEP Pune up/i }));
+    expect(screen.getByText("Choice Code: 0301224510")).toBeInTheDocument();
+    expect(screen.getByText("Choice Code: 0600624610")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Move =COEP Pune up/i }));
     await waitFor(() => {
       expect(onReorder).toHaveBeenCalledWith([102, 101]);
     });
 
     const csv = buildShortlistCsv(items);
-    expect(csv).toContain("Preference Order,College Name,Branch Name");
-    expect(csv).toContain('1,"VJTI Mumbai","Computer Engineering"');
-    expect(csv).toContain('2,"COEP Pune","Information Technology"');
+    expect(csv).toContain("Preference Order,Choice Code,College Name,Branch Name");
+    expect(csv).toContain('1,"0301224510","VJTI Mumbai","Computer Engineering"');
+    expect(csv).toContain('2,"0600624610","\'=COEP Pune","Information Technology"');
+
+    const text = buildShortlistPlainText(items);
+    expect(text).toContain("1. [0301224510] VJTI Mumbai — Computer Engineering");
+  });
+
+  it("allows guest visitors to save and reorder colleges locally without signing in", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/catalog/filters")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              categories: ["GOPENS"],
+              branches: ["Computer Engineering", "Information Technology"],
+              divisions: ["Pune Division"],
+              years: [2024, 2025],
+              levels: ["SL"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/recommender/")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              count: 2,
+              eligible_colleges: [
+                {
+                  college: "COEP Technological University",
+                  branch: "Computer Engineering",
+                  branch_code: "0600624510",
+                  min_cutoff: 99.5,
+                  max_cutoff: 99.8,
+                },
+                {
+                  college: "PICT Pune",
+                  branch: "Information Technology",
+                  branch_code: "0627124610",
+                  min_cutoff: 98.9,
+                  max_cutoff: 99.3,
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("COEP Technological University").length).toBeGreaterThan(0);
+    });
+
+    const saveButtons = screen.getAllByRole("button", { name: /^Save$/i });
+    const firstSave = saveButtons[0];
+    const secondSave = saveButtons[1];
+    expect(firstSave).toBeDefined();
+    expect(secondSave).toBeDefined();
+    if (firstSave && secondSave) {
+      fireEvent.click(firstSave);
+      fireEvent.click(secondSave);
+    }
+
+    await waitFor(() => {
+      expect(getLocalShortlist()).toHaveLength(2);
+    });
+
+    // Open My Shortlist directly as a guest — no login wall
+    fireEvent.click(screen.getByRole("button", { name: /Shortlist/i }));
+
+    expect(
+      screen.getByText(/Saved on this device only\. Sign in to sync your Option Form across devices\./i),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Choice Code: 0600624510")).toBeInTheDocument();
+    expect(screen.getByText("Choice Code: 0627124610")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Move PICT Pune up/i }));
+
+    await waitFor(() => {
+      expect(getLocalShortlist().map((item) => item.branch_code)).toEqual([
+        "0627124610",
+        "0600624510",
+      ]);
+    });
+  });
+
+  it("imports guest local draft into authenticated account and skips duplicates cleanly", async () => {
+    addLocalShortlistItem({
+      college: "COEP Technological University",
+      branch: "Computer Engineering",
+      branch_code: "0600624510",
+      min_cutoff: 99.5,
+      max_cutoff: 99.8,
+    });
+    addLocalShortlistItem({
+      college: "VJTI Mumbai",
+      branch: "Information Technology",
+      branch_code: "0301224610",
+      min_cutoff: 99.1,
+      max_cutoff: 99.4,
+    });
+    setAuthSession({ token: "jwt-user", username: "aarav" });
+    window.history.replaceState(null, "", "/?view=shortlist");
+
+    let savedList = [
+      {
+        id: 1,
+        college_code: "06006",
+        branch_code: "0600624510",
+        college_name: "COEP Technological University",
+        branch_name: "Computer Engineering",
+      },
+    ];
+    const postedBranchCodes: string[] = [];
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+
+      if (url.includes("/catalog/filters")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              categories: ["GOPENS"],
+              branches: ["Computer Engineering"],
+              divisions: ["Pune Division"],
+              years: [2025],
+              levels: ["SL"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/recommender/")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ count: 0, eligible_colleges: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/saved-lists/") && method === "GET") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ saved_list: savedList }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/saved-lists/") && method === "POST") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { branch_code: string };
+        postedBranchCodes.push(body.branch_code);
+        savedList = [
+          ...savedList,
+          {
+            id: 2,
+            college_code: body.branch_code.slice(0, 5),
+            branch_code: body.branch_code,
+            college_name: "VJTI Mumbai",
+            branch_name: "Information Technology",
+          },
+        ];
+        return Promise.resolve(
+          new Response(JSON.stringify({ message: "Item saved successfully." }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/choices saved locally on this device/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Import into account/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Added 1 choice to your account · 1 already saved\./i),
+      ).toBeInTheDocument();
+    });
+    expect(postedBranchCodes).toEqual(["0301224610"]);
+    expect(getLocalShortlist()).toEqual([]);
   });
 });

@@ -52,6 +52,8 @@ export interface TokenResponse {
 
 export interface SavedListItem {
   id: number;
+  college_code?: string;
+  branch_code?: string;
   college_name: string;
   branch_name: string;
 }

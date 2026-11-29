@@ -102,16 +102,19 @@ function escapeCsvCell(value: string): string {
  * Build a CSV export string for the ordered CAP Option Form shortlist.
  */
 export function buildShortlistCsv(items: readonly SavedListItem[]): string {
-  const header = "Preference Order,College Name,Branch Name";
+  const header = "Preference Order,Choice Code,College Name,Branch Name";
   const rows = items.map(
     (item, index) =>
-      `${index + 1},${escapeCsvCell(item.college_name)},${escapeCsvCell(item.branch_name)}`,
+      `${index + 1},${escapeCsvCell(item.branch_code ?? "")},${escapeCsvCell(item.college_name)},${escapeCsvCell(item.branch_name)}`,
   );
   return [header, ...rows].join("\r\n");
 }
 
 export function buildShortlistPlainText(items: readonly SavedListItem[]): string {
   return items
-    .map((item, index) => `${index + 1}. ${item.college_name} — ${item.branch_name}`)
+    .map((item, index) => {
+      const codePrefix = item.branch_code ? `[${item.branch_code}] ` : "";
+      return `${index + 1}. ${codePrefix}${item.college_name} — ${item.branch_name}`;
+    })
     .join("\n");
 }

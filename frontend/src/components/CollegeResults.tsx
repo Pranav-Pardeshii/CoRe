@@ -19,6 +19,7 @@ interface CollegeResultsProps {
   onOpenTrends: (college: EligibleCollege) => void;
   onToggleSave: (college: EligibleCollege) => void;
   getSavedMatch: (
+    branchCode: string,
     collegeName: string,
     branchName: string,
   ) => { item: SavedListItem; rank: number } | null;
@@ -180,7 +181,7 @@ export function CollegeResults({
                       item.min_cutoff,
                       item.max_cutoff,
                     );
-                    const savedMatch = getSavedMatch(item.college, item.branch);
+                    const savedMatch = getSavedMatch(item.branch_code, item.college, item.branch);
                     const isBusy = savingBranchCode === item.branch_code;
 
                     return (
@@ -255,7 +256,7 @@ export function CollegeResults({
                   item.min_cutoff,
                   item.max_cutoff,
                 );
-                const savedMatch = getSavedMatch(item.college, item.branch);
+                const savedMatch = getSavedMatch(item.branch_code, item.college, item.branch);
                 const isBusy = savingBranchCode === item.branch_code;
 
                 return (
