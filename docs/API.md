@@ -1,6 +1,6 @@
 # API Contracts
 
-All endpoints match the contracts consumed by the Streamlit frontend (`frontend/api_client.py`).
+All endpoints match the contracts consumed by the React SPA (`frontend/src/api/client.ts`).
 
 ## Health & Root
 
@@ -42,7 +42,7 @@ All endpoints match the contracts consumed by the Streamlit frontend (`frontend/
 
 All endpoints require `Authorization: Bearer <token>`. User identity is derived from the signed JWT `sub` claim.
 
-- `GET /saved-lists/` -> `200 OK`: `{"saved_list": [{"id": int, "college_name": str, "branch_name": str}]}`
+- `GET /saved-lists/` -> `200 OK`: `{"saved_list": [{"id": int, "college_code": str, "branch_code": str, "college_name": str, "branch_name": str}]}`
 - `POST /saved-lists/` -> Body `{"branch_code": str}` -> `200 OK`: `{"message": "Item saved successfully."}` (`409` on duplicate item, `400` on invalid branch or 100-item limit)
 - `PUT /saved-lists/` -> Body `{"ordered_list": [int, ...]}` -> `200 OK`: `{"message": "Bingo! list reordered successfully!"}` (`422` on duplicate IDs in payload, `400` on mismatched/non-owned IDs)
 - `DELETE /saved-lists/{id}` -> `200 OK`: `{"message": "Item deleted successfully!"}` (`404` if not found or not owned)

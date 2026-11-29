@@ -8,8 +8,8 @@ CoRe follows a feature-first modular monolith:
 backend/app/
 ├── api/v1/router.py             # Aggregates feature routers
 ├── core/
-│   ├── config.py                # pydantic-settings (CORE_*), Unix socket/TCP, SSL, CORS, pool sizing
-│   ├── logging.py               # Cloud Logging JSON formatter with validated X-Request-ID & trace
+│   ├── config.py                # pydantic-settings (CORE_*), DB transport, SSL, CORS, pool sizing
+│   ├── logging.py               # Structured JSON formatter with validated X-Request-ID & trace
 │   ├── rate_limit.py            # O(1) LRU sliding-window limiter with CIDR + proxy-hop IP extraction
 │   ├── security.py              # Argon2id hashing (pwdlib), HS256 JWT (PyJWT) with iss/aud/iat/type
 │   └── exceptions.py            # AppError hierarchy (409 ConflictError) & sanitized 500 handlers
@@ -36,11 +36,12 @@ backend/app/
 - **Repositories**: Explicit SQLAlchemy 2.x queries. Repositories never commit transactions.
 - **Infrastructure**: Single `AsyncEngine` per process, initialized in FastAPI `lifespan` and disposed on shutdown. Each request receives its own `AsyncSession`.
 
-## Production Deployment Architecture (Google Cloud)
+## Production Deployment Architecture (AWS & Vercel)
 
-- **Database**: Google Cloud SQL for MySQL 8.0 (`mysql+asyncmy://` over `CORE_DB_UNIX_SOCKET`).
-- **Backend Hosting**: Google Cloud Run (`--workers 1`, `CORE_TRUSTED_PROXY_HOPS=1`, `CORE_DB_POOL_SIZE=2`, `CORE_DB_MAX_OVERFLOW=3`).
-- **Pool Sizing Math**: Max 5 connections per Cloud Run instance (`2 + 3`). With `--max-instances=15`, peak backend connections are 75, leaving safe headroom on a 100-connection Cloud SQL instance for Alembic and ETL.
-- **Secrets**: Google Cloud Secret Manager (`CORE_SECRET_KEY`, database credentials).
-- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`: lint/unit, MySQL 8.0 integration, Docker build).
-- **Edge Rate Limiting**: Because `InMemoryRateLimiter` is process-local, global rate limiting across scaled Cloud Run instances should be enforced at Cloud Armor / load balancer.
+- **Frontend Hosting**: **Vercel** (`frontend/` React 19 + Vite SPA) communicating over HTTPS to ECS Express Mode ingress.
+- **Backend Hosting**: **Amazon ECS Express Mode (Fargate)** (`--workers 1`, `CORE_TRUSTED_PROXY_HOPS=1`, `CORE_DB_POOL_SIZE=2`, `CORE_DB_MAX_OVERFLOW=3`), pulling container images from **Amazon ECR**.
+- **Database**: **Amazon RDS for MySQL 8.0** (`db.t4g.micro`, Single-AZ, `20 GiB` storage, `mysql+asyncmy://` over TCP with TLS verified via `backend/global-bundle.pem`).
+- **Pool Sizing Math**: A `db.t4g.micro` instance (1 GiB RAM) defaults to roughly ~60–66 `max_connections` in MySQL 8.0. With `CORE_DB_POOL_SIZE=2` and `CORE_DB_MAX_OVERFLOW=3`, each ECS task opens at most 5 connections, allowing up to 8–10 scaled tasks (40–50 connections) while leaving safe headroom for Alembic migrations, ETL jobs, and RDS management connections.
+- **Secrets**: **AWS Secrets Manager** (`CORE_SECRET_KEY`, `CORE_DB_PASS`) injected into the ECS task definition via `ecsTaskExecutionRole`.
+- **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`: Python lint/unit, MySQL 8.0 integration, Docker build, frontend typecheck/lint/test/build).
+- **Edge Rate Limiting**: Because `InMemoryRateLimiter` is process-local, global rate limiting across scaled ECS Fargate tasks should be enforced at the Application Load Balancer / **AWS WAF**.

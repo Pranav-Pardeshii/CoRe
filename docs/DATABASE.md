@@ -12,7 +12,7 @@ ORM models are defined in `backend/app/modules/*/models.py` with predictable con
 | `users` | `id` PK, `username` (`uq_users_username`), `password_hash`, `created_at`, `updated_at` |
 | `saved_list_items` | `id` PK, `user_id` FK (`ON DELETE CASCADE`), `college_code`, `branch_code` FK (`fk_saved_list_items_branch_code_branches`), `college_name`, `branch_name`, `sort_order`, `created_at`, `updated_at`; `uq_saved_list_items_user_branch`, `ck_saved_list_items_sort_order_positive`, `ix_saved_list_items_user_sort_order` |
 
-`saved_list_items` intentionally retains `college_code`, `college_name`, and `branch_name` alongside `branch_code` so `GET /saved-lists/` remains a single-table indexed read without joins.
+`saved_list_items` intentionally retains `college_code`, `college_name`, and `branch_name` alongside `branch_code` so `GET /saved-lists/` returns full item metadata and DTE Choice Codes as a single-table indexed read without joins.
 
 ## Migration History
 
@@ -21,15 +21,16 @@ ORM models are defined in `backend/app/modules/*/models.py` with predictable con
 3. `0003_password_hash_and_fk`: Renames `users.password` -> `password_hash` and adds `fk_saved_list_items_branch_code_branches`.
 4. `0004_production_hardening`: Converts `percentile` to `DECIMAL(10, 7)`, aligns `uq_users_username`, adds covering/lookup indexes, and adds `created_at`/`updated_at` timestamps.
 
-## Fresh Cloud SQL Initialization Plan (Option A)
+## Fresh Amazon RDS (MySQL 8.0) Initialization Plan
 
-1. **Provision empty database** on Google Cloud SQL for MySQL 8.0 and configure credentials securely (Secret Manager / Cloud SQL Auth Proxy or Unix socket).
+1. **Provision empty database** on Amazon RDS for MySQL 8.0 (`db.t4g.micro`, database `core`), store credentials in AWS Secrets Manager, and download the RDS public CA bundle (`backend/global-bundle.pem`).
 2. **Initialize schema** (do **not** use `alembic stamp` on a fresh database):
    ```powershell
    uv run alembic -c backend/alembic.ini upgrade head
    ```
+   *(On Windows connecting over TLS to RDS, wrap the call with `asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())` — see [Deployment Guide](DEPLOYMENT.md).)*
 3. **Verify schema**: Run `uv run alembic -c backend/alembic.ini check` to confirm zero drift.
-4. **Ingest catalog & cutoff data**: Ensure the gitignored source PDFs (`PDFs/`) are present locally, then run:
+4. **Ingest catalog & cutoff data**: Ensure the gitignored source PDFs (`PDFs/`) or `cutoffs_flat.csv` (or `data/sample_cutoffs.csv` for local dev) are present, then run:
    ```powershell
    uv run python -m etl run --pdf-dir PDFs --output-dir csvs --csv-path cutoffs_flat.csv
    ```

@@ -3,7 +3,7 @@
 ## Architecture
 
 CoRe uses a feature-first modular monolith under `backend/app/`:
-- `core/`: `config.py` (`pydantic-settings`), `security.py` (JWT via `PyJWT` & Argon2id via `pwdlib`), `rate_limit.py` (LRU sliding-window limiter), `logging.py` (JSON Cloud Logging), `exceptions.py` (global error handlers).
+- `core/`: `config.py` (`pydantic-settings`), `security.py` (JWT via `PyJWT` & Argon2id via `pwdlib`), `rate_limit.py` (LRU sliding-window limiter), `logging.py` (Structured JSON Logging), `exceptions.py` (global error handlers).
 - `infrastructure/database/`: `base.py` (declarative `Base`), `session.py` (`DatabaseManager` + `get_db_session`), `model_registry.py` (imports all ORM models for Alembic).
 - `modules/<feature>/`:
   - `models.py`: SQLAlchemy 2.x ORM mappings.
