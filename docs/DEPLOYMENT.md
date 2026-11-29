@@ -47,7 +47,19 @@ Integration test environment variables (used only by `backend/tests/test_mysql_i
 
 ---
 
-## Local Docker Build & Amazon ECR Push
+## Automated Backend CI/CD (GitHub Actions → ECR → RDS Migration → ECS Express)
+
+Pushes to `main` touching `backend/**`, `pyproject.toml`, `uv.lock`, `Dockerfile`, `.dockerignore`, or [`.github/workflows/deploy-backend.yml`](../.github/workflows/deploy-backend.yml) run [`.github/workflows/deploy-backend.yml`](../.github/workflows/deploy-backend.yml) automatically (and can also be triggered manually via **workflow_dispatch**):
+
+1. Runs backend `ruff check`, `ruff format --check`, `pyright`, and unit `pytest`.
+2. Authenticates to AWS via GitHub OIDC (`AWS_DEPLOY_ROLE_ARN`, locked to `repo:Pranav-Pardeshii/CoRe:ref:refs/heads/main`).
+3. Fetches `backend/global-bundle.pem`, builds the `linux/amd64` container, and pushes `$GITHUB_SHA` + `latest` to Amazon ECR (`core-backend`).
+4. Runs a one-off Fargate task (`alembic -c backend/alembic.ini upgrade head`) inside the service VPC against RDS so new migrations apply cleanly before traffic shifts.
+5. Updates the ECS Express Mode service (`ECS_SERVICE_ARN`) while preserving existing container environment variables and Secrets Manager ARNs, waits for the rollout to become `ACTIVE`, and verifies `/health/ready`.
+
+---
+
+## Local Docker Build & Amazon ECR Push (Manual Fallback)
 
 The [`Dockerfile`](../Dockerfile) is multi-stage (`python:3.12-slim` + `uv`), runs as a non-root user, and listens on `$PORT` (default `8080`). [`.dockerignore`](../.dockerignore) excludes `*.pem` except `!backend/global-bundle.pem` so the public AWS RDS CA bundle is included at `/app/backend/global-bundle.pem`.
 

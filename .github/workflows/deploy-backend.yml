@@ -1,0 +1,282 @@
+name: Deploy Backend to AWS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-backend-production
+  cancel-in-progress: false
+
+jobs:
+  verify-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python & install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Lint (ruff check)
+        run: uv run ruff check .
+
+      - name: Format check (ruff format)
+        run: uv run ruff format --check .
+
+      - name: Type check (pyright)
+        run: uv run pyright
+
+      - name: Run unit tests
+        run: uv run pytest -v -m "not integration"
+
+  deploy-aws:
+    needs: verify-backend
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE_ARN: ${{ secrets.ECS_SERVICE_ARN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Fetch AWS RDS TLS CA bundle
+        run: curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o backend/global-bundle.pem
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Docker image to Amazon ECR
+        id: build-push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+            ${{ steps.login-ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run Alembic migrations via Fargate and deploy ECS Express service
+        env:
+          IMAGE_URI: ${{ steps.login-ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import tempfile
+          import time
+          import urllib.request
+
+          region = os.environ["AWS_REGION"]
+          cluster = os.environ["ECS_CLUSTER"]
+          service_arn = os.environ["ECS_SERVICE_ARN"]
+          image_uri = os.environ["IMAGE_URI"]
+          sha = os.environ["GITHUB_SHA"][:8]
+
+          def run_aws(args: list[str], capture: bool = True) -> dict | str:
+              cmd = ["aws", *args, "--region", region]
+              if capture:
+                  cmd.extend(["--output", "json"])
+              res = subprocess.run(cmd, check=True, text=True, capture_output=capture)
+              if not capture:
+                  return ""
+              out = res.stdout.strip()
+              return json.loads(out) if out else {}
+
+          print("Inspecting active ECS Express Mode configuration...")
+          svc_resp = run_aws(["ecs", "describe-express-gateway-service", "--service-arn", service_arn])
+          assert isinstance(svc_resp, dict)
+          svc = svc_resp["service"]
+          active_cfgs = svc.get("activeConfigurations") or []
+          if not active_cfgs:
+              raise RuntimeError("No activeConfigurations found on Express service")
+
+          cfg = active_cfgs[0]
+          primary = cfg["primaryContainer"]
+          execution_role_arn = cfg["executionRoleArn"]
+          net_cfg = cfg["networkConfiguration"]
+          log_group = primary["awsLogsConfiguration"]["logGroup"]
+
+          # 1. Register & execute one-off Fargate task to apply Alembic migrations inside the VPC
+          migrate_env = [
+              e for e in primary.get("environment", [])
+              if e["name"].startswith("CORE_DB_") or e["name"] in {"CORE_ENVIRONMENT", "CORE_LOG_LEVEL"}
+          ]
+          migrate_secrets = [
+              s for s in primary.get("secrets", [])
+              if s["name"] in {"CORE_DB_PASS", "CORE_SECRET_KEY"}
+          ]
+          td_payload = {
+              "family": "core-backend-migrate",
+              "networkMode": "awsvpc",
+              "requiresCompatibilities": ["FARGATE"],
+              "cpu": "256",
+              "memory": "512",
+              "executionRoleArn": execution_role_arn,
+              "containerDefinitions": [
+                  {
+                      "name": "migrate",
+                      "image": image_uri,
+                      "essential": True,
+                      "command": ["alembic", "-c", "backend/alembic.ini", "upgrade", "head"],
+                      "environment": migrate_env,
+                      "secrets": migrate_secrets,
+                      "logConfiguration": {
+                          "logDriver": "awslogs",
+                          "options": {
+                              "awslogs-group": log_group,
+                              "awslogs-region": region,
+                              "awslogs-stream-prefix": "migrate",
+                          },
+                      },
+                  }
+              ],
+          }
+
+          with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
+              json.dump(td_payload, tf)
+              td_file = tf.name
+
+          reg_resp = run_aws(["ecs", "register-task-definition", "--cli-input-json", f"file://{td_file}"])
+          assert isinstance(reg_resp, dict)
+          td_arn = reg_resp["taskDefinition"]["taskDefinitionArn"]
+          print(f"Registered migration task definition: {td_arn}")
+
+          try:
+              net_param = json.dumps({
+                  "awsvpcConfiguration": {
+                      "subnets": net_cfg["subnets"],
+                      "securityGroups": net_cfg["securityGroups"],
+                      "assignPublicIp": "ENABLED",
+                  }
+              })
+              run_resp = run_aws([
+                  "ecs", "run-task",
+                  "--cluster", cluster,
+                  "--task-definition", td_arn,
+                  "--launch-type", "FARGATE",
+                  "--network-configuration", net_param,
+                  "--started-by", f"gh-{sha}",
+              ])
+              assert isinstance(run_resp, dict)
+              tasks = run_resp.get("tasks") or []
+              if not tasks:
+                  raise RuntimeError(f"Failed to launch migration task: {run_resp.get('failures')}")
+              task_arn = tasks[0]["taskArn"]
+              task_id = task_arn.rsplit("/", 1)[-1]
+              print(f"Waiting for Alembic migration task {task_arn} to complete...")
+
+              run_aws(["ecs", "wait", "tasks-stopped", "--cluster", cluster, "--tasks", task_arn], capture=False)
+
+              desc = run_aws(["ecs", "describe-tasks", "--cluster", cluster, "--tasks", task_arn])
+              assert isinstance(desc, dict)
+              task_info = desc["tasks"][0]
+              c_info = task_info["containers"][0]
+              exit_code = c_info.get("exitCode")
+
+              # Print CloudWatch logs for the migration run
+              try:
+                  log_events = run_aws([
+                      "logs", "get-log-events",
+                      "--log-group-name", log_group,
+                      "--log-stream-name", f"migrate/migrate/{task_id}",
+                      "--limit", "50",
+                  ])
+                  assert isinstance(log_events, dict)
+                  for ev in log_events.get("events", []):
+                      print(f"[alembic] {ev['message']}")
+              except Exception as log_err:
+                  print(f"Note: could not fetch migration CloudWatch logs ({log_err})")
+
+              if exit_code != 0:
+                  reason = c_info.get("reason") or task_info.get("stoppedReason")
+                  raise RuntimeError(f"Alembic migration task failed with exitCode={exit_code}: {reason}")
+              print("Alembic migration completed cleanly (exitCode=0).")
+          finally:
+              try:
+                  run_aws(["ecs", "deregister-task-definition", "--task-definition", td_arn])
+              except Exception:
+                  pass
+              os.unlink(td_file)
+
+          # 2. Update Express service preserving existing container environment & Secrets Manager ARNs
+          updated_primary = {
+              "image": image_uri,
+              "containerPort": primary["containerPort"],
+              "awsLogsConfiguration": primary["awsLogsConfiguration"],
+              "environment": primary.get("environment", []),
+              "secrets": primary.get("secrets", []),
+          }
+          if primary.get("command"):
+              updated_primary["command"] = primary["command"]
+
+          update_payload = {
+              "serviceArn": service_arn,
+              "primaryContainer": updated_primary,
+          }
+          with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as uf:
+              json.dump(update_payload, uf)
+              upd_file = uf.name
+
+          try:
+              run_aws(["ecs", "update-express-gateway-service", "--cli-input-json", f"file://{upd_file}"])
+          finally:
+              os.unlink(upd_file)
+
+          print(f"Triggered ECS Express deployment for {image_uri}; waiting for rollout...")
+          endpoint = cfg["ingressPaths"][0]["endpoint"].rstrip("/")
+          deadline = time.time() + 600
+          while time.time() < deadline:
+              cur = run_aws(["ecs", "describe-express-gateway-service", "--service-arn", service_arn])
+              assert isinstance(cur, dict)
+              cur_svc = cur["service"]
+              status_code = cur_svc["status"]["statusCode"]
+              cfgs = cur_svc.get("activeConfigurations") or []
+              images = [c["primaryContainer"]["image"] for c in cfgs]
+              print(f"Express service status={status_code}, active_images={images}")
+              if status_code == "ACTIVE" and len(cfgs) == 1 and images[0] == image_uri:
+                  break
+              time.sleep(15)
+          else:
+              raise RuntimeError("Timed out waiting for ECS Express rollout to reach ACTIVE on new image")
+
+          health_url = f"{endpoint}/health/ready"
+          print(f"Smoke-testing {health_url}...")
+          with urllib.request.urlopen(health_url, timeout=15) as resp:
+              body = resp.read().decode("utf-8")
+              print(f"Health response ({resp.status}): {body}")
+              if resp.status != 200:
+                  sys.exit(1)
+          PY
