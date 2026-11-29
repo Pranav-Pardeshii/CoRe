@@ -1,9 +1,19 @@
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, LineChart } from "lucide-react";
+import {
+  Bookmark,
+  BookmarkCheck,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  LineChart,
+  Square,
+} from "lucide-react";
 import { useRef } from "react";
 import type { EligibleCollege, SavedListItem } from "../api/types";
 import { decodeCategory } from "../lib/categoryLabels";
 import { assessCutoffMargin, formatPercentile, type MarginStatus } from "../lib/formatters";
 import { ALLOWED_PAGE_SIZES, type ExplorerFilters } from "../lib/urlFilters";
+
+export const MAX_COMPARE_COLLEGES = 3;
 
 interface CollegeResultsProps {
   filters: ExplorerFilters;
@@ -24,6 +34,8 @@ interface CollegeResultsProps {
     branchName: string,
   ) => { item: SavedListItem; rank: number } | null;
   savingBranchCode: string | null;
+  comparedBranchCodes: ReadonlySet<string>;
+  onToggleCompare: (college: EligibleCollege) => void;
 }
 
 const MARGIN_STYLES: Record<MarginStatus, string> = {
@@ -32,11 +44,34 @@ const MARGIN_STYLES: Record<MarginStatus, string> = {
   borderline: "border-borderline/30 bg-borderline-tint text-borderline",
 };
 
+function formatMeritRankRange(
+  bestRank: number | null | undefined,
+  closingRank: number | null | undefined,
+): string | null {
+  if (bestRank === null || bestRank === undefined) {
+    return null;
+  }
+  if (closingRank === null || closingRank === undefined || bestRank === closingRank) {
+    return `Rank #${bestRank.toLocaleString("en-IN")}`;
+  }
+  return `Rank #${bestRank.toLocaleString("en-IN")} – #${closingRank.toLocaleString("en-IN")}`;
+}
+
+function shortenStatusLabel(status: string | null | undefined): string | null {
+  if (!status) return null;
+  const idx = status.indexOf(" Home University :");
+  const base = idx > 0 ? status.slice(0, idx).trim() : status.trim();
+  return base || null;
+}
+
 function SkeletonRows() {
   return (
     <div aria-busy="true" aria-label="Loading eligible colleges" className="divide-y divide-rule">
       {Array.from({ length: 6 }).map((_, idx) => (
-        <div key={idx} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          key={idx}
+          className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+        >
           <div className="space-y-2 sm:w-1/2">
             <div className="h-4 w-4/5 animate-pulse rounded bg-recessed" />
             <div className="h-3.5 w-3/5 animate-pulse rounded bg-recessed" />
@@ -66,12 +101,15 @@ export function CollegeResults({
   onToggleSave,
   getSavedMatch,
   savingBranchCode,
+  comparedBranchCodes,
+  onToggleCompare,
 }: CollegeResultsProps) {
   const resultsTopRef = useRef<HTMLDivElement>(null);
   const totalPages = Math.max(1, Math.ceil(totalCount / filters.pageSize));
   const startRank = totalCount === 0 ? 0 : (filters.page - 1) * filters.pageSize + 1;
   const endRank = Math.min(totalCount, filters.page * filters.pageSize);
   const decodedCategory = decodeCategory(filters.category);
+  const compareFull = comparedBranchCodes.size >= MAX_COMPARE_COLLEGES;
 
   function goToPage(nextPage: number) {
     onPageChange(nextPage);
@@ -105,6 +143,8 @@ export function CollegeResults({
               {decodedCategory.displayText}
               {filters.division !== "All" ? ` · ${filters.division}` : ""}
               {filters.branch !== "All" ? ` · ${filters.branch}` : ""}
+              {filters.instituteType !== "All" ? ` · ${filters.instituteType}` : ""}
+              {filters.search.trim() ? ` · "${filters.search.trim()}"` : ""}
               {totalCount > 0 ? ` · Showing ${startRank}–${endRank}` : ""}
             </p>
           </div>
@@ -148,15 +188,15 @@ export function CollegeResults({
               No colleges matched these filters
             </h3>
             <p className="mx-auto mt-1.5 max-w-md text-[13.5px] text-ink-secondary">
-              Try widening Engineering Branch or Division to &ldquo;All&rdquo;, or check your
-              selected category and percentile.
+              Try clearing your search or widening Branch, Division, and Institute Type to
+              &ldquo;All&rdquo;, or check your selected category and percentile.
             </p>
             <button
               type="button"
               onClick={onResetFilters}
               className="mt-4 min-h-[44px] rounded-[4px] bg-accent px-4 py-2 text-[13.5px] font-semibold text-accent-ink hover:bg-accent-hover"
             >
-              Reset branch &amp; division to All
+              Reset branch, division &amp; search filters
             </button>
           </div>
         ) : (
@@ -183,6 +223,13 @@ export function CollegeResults({
                     );
                     const savedMatch = getSavedMatch(item.branch_code, item.college, item.branch);
                     const isBusy = savingBranchCode === item.branch_code;
+                    const isCompared = comparedBranchCodes.has(item.branch_code);
+                    const disableCompare = !isCompared && compareFull;
+                    const shortStatus = shortenStatusLabel(item.status);
+                    const meritRankText = formatMeritRankRange(
+                      item.best_merit_rank,
+                      item.closing_merit_rank,
+                    );
 
                     return (
                       <tr key={item.branch_code} className="transition-colors hover:bg-hover">
@@ -194,6 +241,24 @@ export function CollegeResults({
                             {item.college}
                           </div>
                           <div className="mt-0.5 text-[13px] text-ink-secondary">{item.branch}</div>
+                          {(shortStatus || item.division || meritRankText) && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-muted">
+                              {shortStatus && (
+                                <span
+                                  title={item.status ?? undefined}
+                                  className="rounded-[4px] border border-rule bg-canvas px-1.5 py-0.5 font-medium text-ink-secondary"
+                                >
+                                  {shortStatus}
+                                </span>
+                              )}
+                              {item.division && <span>{item.division}</span>}
+                              {meritRankText && (
+                                <span className="tabular-nums font-mono text-ink-secondary">
+                                  · {meritRankText}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="tabular-nums px-4 py-3.5 text-right align-top font-mono text-[13.5px] text-ink-secondary">
                           {formatPercentile(item.min_cutoff)}
@@ -211,7 +276,26 @@ export function CollegeResults({
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-right align-top">
-                          <div className="inline-flex items-center justify-end gap-2">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              disabled={disableCompare}
+                              aria-pressed={isCompared}
+                              title={
+                                disableCompare
+                                  ? `You can compare up to ${MAX_COMPARE_COLLEGES} colleges at once`
+                                  : undefined
+                              }
+                              onClick={() => onToggleCompare(item)}
+                              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors disabled:opacity-45 ${
+                                isCompared
+                                  ? "border-accent/40 bg-accent-tint text-accent"
+                                  : "border-rule-strong bg-surface text-ink-secondary hover:bg-recessed hover:text-ink"
+                              }`}
+                            >
+                              {isCompared ? <CheckSquare size={14} /> : <Square size={14} />}
+                              <span>{isCompared ? "Comparing" : "Compare"}</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => onOpenTrends(item)}
@@ -258,6 +342,13 @@ export function CollegeResults({
                 );
                 const savedMatch = getSavedMatch(item.branch_code, item.college, item.branch);
                 const isBusy = savingBranchCode === item.branch_code;
+                const isCompared = comparedBranchCodes.has(item.branch_code);
+                const disableCompare = !isCompared && compareFull;
+                const shortStatus = shortenStatusLabel(item.status);
+                const meritRankText = formatMeritRankRange(
+                  item.best_merit_rank,
+                  item.closing_merit_rank,
+                );
 
                 return (
                   <article key={item.branch_code} className="px-4 py-3.5">
@@ -277,6 +368,21 @@ export function CollegeResults({
                       {item.college}
                     </h3>
                     <p className="mt-0.5 text-[13px] text-ink-secondary">{item.branch}</p>
+                    {(shortStatus || item.division || meritRankText) && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-muted">
+                        {shortStatus && (
+                          <span className="rounded-[4px] border border-rule bg-canvas px-1.5 py-0.5 font-medium text-ink-secondary">
+                            {shortStatus}
+                          </span>
+                        )}
+                        {item.division && <span>{item.division}</span>}
+                        {meritRankText && (
+                          <span className="tabular-nums font-mono text-ink-secondary">
+                            · {meritRankText}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="mt-2.5 grid grid-cols-2 gap-3 border-t border-rule pt-2.5">
                       <div>
@@ -297,28 +403,42 @@ export function CollegeResults({
                       </div>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        disabled={disableCompare}
+                        aria-pressed={isCompared}
+                        onClick={() => onToggleCompare(item)}
+                        className={`flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border px-2 text-[12.5px] font-medium disabled:opacity-45 ${
+                          isCompared
+                            ? "border-accent/40 bg-accent-tint text-accent"
+                            : "border-rule-strong bg-surface text-ink-secondary"
+                        }`}
+                      >
+                        {isCompared ? <CheckSquare size={14} /> : <Square size={14} />}
+                        <span>{isCompared ? "Added" : "Compare"}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => onOpenTrends(item)}
-                        className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] border border-rule-strong bg-surface px-3 text-[13px] font-medium text-ink"
+                        className="flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border border-rule-strong bg-surface px-2 text-[12.5px] font-medium text-ink"
                       >
-                        <LineChart size={15} />
-                        <span>Cutoff History</span>
+                        <LineChart size={14} />
+                        <span>History</span>
                       </button>
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => onToggleSave(item)}
-                        className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-[4px] border px-3 text-[13px] font-medium disabled:opacity-60 ${
+                        className={`flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] border px-2 text-[12.5px] font-medium disabled:opacity-60 ${
                           savedMatch
                             ? "border-accent/40 bg-accent-tint text-accent"
                             : "border-rule-strong bg-surface text-ink"
                         }`}
                       >
-                        {savedMatch ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                        {savedMatch ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
                         <span>
-                          {isBusy ? "Saving…" : savedMatch ? `Saved #${savedMatch.rank}` : "Save"}
+                          {isBusy ? "Saving…" : savedMatch ? `#${savedMatch.rank}` : "Save"}
                         </span>
                       </button>
                     </div>

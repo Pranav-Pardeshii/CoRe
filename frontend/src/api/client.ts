@@ -209,6 +209,13 @@ export function fetchRecommendations(
       category: params.category,
       branch: params.branch,
       division: params.division,
+      search: params.search?.trim() || undefined,
+      institute_type:
+        params.institute_type && params.institute_type !== "All"
+          ? params.institute_type
+          : undefined,
+      sort_by:
+        params.sort_by && params.sort_by !== "max_cutoff_desc" ? params.sort_by : undefined,
       page: params.page,
       page_size: params.page_size,
     },

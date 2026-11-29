@@ -1,6 +1,6 @@
-import { Check, Share2, SlidersHorizontal } from "lucide-react";
+import { Check, Search, Share2, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { CatalogFiltersResponse } from "../api/types";
+import type { CatalogFiltersResponse, SortByOption } from "../api/types";
 import { decodeCategory } from "../lib/categoryLabels";
 import { parsePercentileInput, sanitizePercentileInput } from "../lib/formatters";
 import type { ExplorerFilters } from "../lib/urlFilters";
@@ -17,6 +17,12 @@ interface FilterBarProps {
 
 const PRIORITY_CATEGORIES = ["GOPENS", "GOPENH", "GOBCS", "GOBCH", "LOPENS", "LOPENH", "TFWS", "EWS"];
 
+const SORT_LABELS: Record<SortByOption, string> = {
+  max_cutoff_desc: "Highest Peak Cutoff",
+  min_cutoff_desc: "Highest Floor Cutoff",
+  closest_match: "Closest to My Score",
+};
+
 export function FilterBar({
   catalog,
   catalogLoading,
@@ -29,6 +35,9 @@ export function FilterBar({
   const [draftCategory, setDraftCategory] = useState(activeFilters.category);
   const [draftBranch, setDraftBranch] = useState(activeFilters.branch);
   const [draftDivision, setDraftDivision] = useState(activeFilters.division);
+  const [draftSearch, setDraftSearch] = useState(activeFilters.search);
+  const [draftInstituteType, setDraftInstituteType] = useState(activeFilters.instituteType);
+  const [draftSortBy, setDraftSortBy] = useState<SortByOption>(activeFilters.sortBy);
   const [percentileError, setPercentileError] = useState<string | null>(null);
   const [mobileExpanded, setMobileExpanded] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -38,12 +47,18 @@ export function FilterBar({
     setDraftCategory(activeFilters.category);
     setDraftBranch(activeFilters.branch);
     setDraftDivision(activeFilters.division);
+    setDraftSearch(activeFilters.search);
+    setDraftInstituteType(activeFilters.instituteType);
+    setDraftSortBy(activeFilters.sortBy);
     setPercentileError(null);
   }, [
     activeFilters.percentileText,
     activeFilters.category,
     activeFilters.branch,
     activeFilters.division,
+    activeFilters.search,
+    activeFilters.instituteType,
+    activeFilters.sortBy,
   ]);
 
   const categoryOptions: SelectOption[] = useMemo(() => {
@@ -95,6 +110,11 @@ export function FilterBar({
     ];
   }, [catalog?.divisions]);
 
+  const instituteTypeOptions = useMemo(() => {
+    const types = catalog?.institute_types ?? [];
+    return ["All", ...types.filter((t) => t !== "All")];
+  }, [catalog?.institute_types]);
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     const numeric = parsePercentileInput(draftPercentile);
@@ -109,6 +129,9 @@ export function FilterBar({
       category: draftCategory,
       branch: draftBranch,
       division: draftDivision,
+      search: draftSearch.trim(),
+      instituteType: draftInstituteType,
+      sortBy: draftSortBy,
       page: 1,
       pageSize: activeFilters.pageSize,
     });
@@ -128,7 +151,11 @@ export function FilterBar({
   }
 
   const activeFilterCount =
-    (activeFilters.branch !== "All" ? 1 : 0) + (activeFilters.division !== "All" ? 1 : 0);
+    (activeFilters.branch !== "All" ? 1 : 0) +
+    (activeFilters.division !== "All" ? 1 : 0) +
+    (activeFilters.instituteType !== "All" ? 1 : 0) +
+    (activeFilters.search.trim() ? 1 : 0) +
+    (activeFilters.sortBy !== "max_cutoff_desc" ? 1 : 0);
 
   return (
     <section
@@ -239,6 +266,83 @@ export function FilterBar({
               disabled={catalogLoading && !catalog}
             />
           </div>
+
+          {/* Second filter row: College/Code Search, Institute Type, Sort Order */}
+          <div className="md:col-span-5">
+            <label
+              htmlFor="college-search-input"
+              className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+            >
+              College or Choice Code
+            </label>
+            <div className="relative flex items-center">
+              <Search size={15} className="pointer-events-none absolute left-3 text-ink-muted" />
+              <input
+                id="college-search-input"
+                type="text"
+                maxLength={100}
+                value={draftSearch}
+                onChange={(e) => setDraftSearch(e.target.value)}
+                placeholder="Search COEP, VJTI, PICT, or DTE code…"
+                className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface py-2 pr-9 pl-9 text-[14px] text-ink placeholder:text-ink-muted"
+              />
+              {draftSearch && (
+                <button
+                  type="button"
+                  aria-label="Clear college search"
+                  onClick={() => setDraftSearch("")}
+                  className="absolute right-2 rounded p-1 text-ink-muted hover:text-ink"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="md:col-span-3">
+            <label
+              htmlFor="institute-type-select"
+              className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+            >
+              Institute Type
+            </label>
+            <select
+              id="institute-type-select"
+              value={draftInstituteType}
+              onChange={(e) => setDraftInstituteType(e.target.value)}
+              disabled={catalogLoading && !catalog}
+              className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-[14px] font-medium text-ink disabled:opacity-60"
+            >
+              {instituteTypeOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt === "All" ? "All Institutes" : opt}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-4">
+            <label
+              htmlFor="sort-by-select"
+              className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+            >
+              Sort Results
+            </label>
+            <select
+              id="sort-by-select"
+              value={draftSortBy}
+              onChange={(e) => setDraftSortBy(e.target.value as SortByOption)}
+              className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-[14px] font-medium text-ink"
+            >
+              {(Object.entries(SORT_LABELS) as Array<[SortByOption, string]>).map(
+                ([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ),
+              )}
+            </select>
+          </div>
         </div>
 
         {percentileError && (
@@ -257,7 +361,7 @@ export function FilterBar({
 
         <div className="mt-4 flex flex-col gap-2.5 border-t border-rule pt-3.5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[12.5px] text-ink-muted">
-            Enter up to 7 decimal places · Ranked from highest recent cutoff downward
+            Enter up to 7 decimal places · {SORT_LABELS[draftSortBy]}
           </p>
 
           <div className="flex flex-wrap items-center gap-2">

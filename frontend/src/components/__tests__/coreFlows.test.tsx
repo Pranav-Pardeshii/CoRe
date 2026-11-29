@@ -7,7 +7,10 @@ import { AuthProvider } from "../../context/AuthContext";
 import { buildShortlistCsv, buildShortlistPlainText } from "../../lib/formatters";
 import { addLocalShortlistItem, clearLocalShortlist, getLocalShortlist } from "../../lib/localShortlist";
 import { parseFiltersFromSearch, serializeFiltersToSearch } from "../../lib/urlFilters";
+import { CompareDrawer } from "../CompareDrawer";
+import { CutoffLineChart } from "../CutoffLineChart";
 import { FilterBar } from "../FilterBar";
+import { SearchableSelect } from "../SearchableSelect";
 import { ShortlistView } from "../ShortlistView";
 import {
   buildRoundSeriesForLevel,
@@ -16,9 +19,9 @@ import {
 } from "../TrendsSheet";
 
 describe("URL filter synchronization", () => {
-  it("parses and serializes 7-decimal percentile and filters cleanly", () => {
+  it("parses and serializes 7-decimal percentile, search, institute_type, and sort_by cleanly", () => {
     const parsed = parseFiltersFromSearch(
-      "?percentile=99.4821500&category=LOBCH&branch=Computer%20Engineering&division=Pune%20Division&page=2&page_size=20",
+      "?percentile=99.4821500&category=LOBCH&branch=Computer%20Engineering&division=Pune%20Division&search=COEP&institute_type=Autonomous&sort_by=closest_match&page=2&page_size=20",
     );
     expect(parsed.filters).toEqual({
       percentileText: "99.4821500",
@@ -26,6 +29,9 @@ describe("URL filter synchronization", () => {
       category: "LOBCH",
       branch: "Computer Engineering",
       division: "Pune Division",
+      search: "COEP",
+      instituteType: "Autonomous",
+      sortBy: "closest_match",
       page: 2,
       pageSize: 20,
     });
@@ -33,6 +39,9 @@ describe("URL filter synchronization", () => {
     const serialized = serializeFiltersToSearch(parsed.filters, "explorer");
     expect(serialized).toContain("percentile=99.4821500");
     expect(serialized).toContain("category=LOBCH");
+    expect(serialized).toContain("search=COEP");
+    expect(serialized).toContain("institute_type=Autonomous");
+    expect(serialized).toContain("sort_by=closest_match");
     expect(serialized).toContain("page=2");
     expect(serialized).toContain("page_size=20");
   });
@@ -47,6 +56,7 @@ describe("URL filter synchronization", () => {
           divisions: ["Pune Division"],
           years: [2024, 2025],
           levels: ["SL"],
+          institute_types: ["Government", "Autonomous"],
         }}
         catalogLoading={false}
         catalogError={null}
@@ -57,6 +67,9 @@ describe("URL filter synchronization", () => {
           category: "All",
           branch: "All",
           division: "All",
+          search: "",
+          instituteType: "All",
+          sortBy: "max_cutoff_desc",
           page: 1,
           pageSize: 10,
         }}
@@ -419,5 +432,196 @@ describe("Shortlist guest mode, authenticated draft import & CSV export", () => 
     });
     expect(postedBranchCodes).toEqual(["0301224610"]);
     expect(getLocalShortlist()).toEqual([]);
+  });
+
+  it("supports Move to Position #N quick jump on ShortlistView", async () => {
+    const onReorder = vi.fn().mockResolvedValue({ message: "ok" });
+    const items = [
+      { id: 1, branch_code: "0600624510", college_name: "COEP", branch_name: "CS" },
+      { id: 2, branch_code: "0301224510", college_name: "VJTI", branch_name: "CS" },
+      { id: 3, branch_code: "0627124510", college_name: "PICT", branch_name: "CS" },
+    ];
+
+    render(
+      <AuthProvider>
+        <ShortlistView
+          items={items}
+          isLoading={false}
+          errorMessage={null}
+          onRetry={vi.fn()}
+          onReorder={onReorder}
+          onRemove={vi.fn().mockResolvedValue({ message: "ok" })}
+          onBrowseExplorer={vi.fn()}
+        />
+      </AuthProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Preference #3/i }));
+    const posInput = screen.getByLabelText(/Move preference to position/i);
+    fireEvent.change(posInput, { target: { value: "1" } });
+    fireEvent.submit(posInput.closest("form")!);
+
+    await waitFor(() => {
+      expect(onReorder).toHaveBeenCalledWith([3, 1, 2]);
+    });
+  });
+});
+
+describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard UX", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders SVG series, reference line, and 7-decimal tooltip on hover/click", () => {
+    render(
+      <CutoffLineChart
+        rounds={[1, 2, 3]}
+        series={[
+          {
+            id: "2025",
+            label: "Admission 2025",
+            color: "#1d4ed8",
+            marker: "circle",
+            points: { 1: 99.1234567, 2: 98.5, 3: 98.1 },
+          },
+          {
+            id: "2024",
+            label: "Admission 2024",
+            color: "#b45309",
+            dashArray: "5 4",
+            marker: "square",
+            points: { 1: 98.9 },
+          },
+        ]}
+        yDomain={[97, 100]}
+        referenceValue={98.75}
+        referenceLabel="Your %ile"
+        ariaLabel="Test cutoff chart"
+      />,
+    );
+
+    expect(screen.getByRole("img", { name: /Test cutoff chart/i })).toBeInTheDocument();
+    expect(screen.getByText("Your %ile")).toBeInTheDocument();
+
+    const pointBtn = screen.getByRole("button", {
+      name: /Admission 2025, Round 1: 99\.1234567/i,
+    });
+    fireEvent.click(pointBtn);
+
+    const tooltip = screen.getByRole("status");
+    expect(tooltip).toHaveTextContent("Admission 2025 · R1");
+    expect(tooltip).toHaveTextContent("99.1234567");
+  });
+
+  it("loads parallel trends in CompareDrawer and renders side-by-side matrix without technical jargon", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("branch_code=1600624510")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              branch_code: "1600624510",
+              count: 2,
+              trends: [
+                { year: 2025, round: 1, level: "SL", percentile: 99.85 },
+                { year: 2025, round: 2, level: "SL", percentile: 99.78 },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            branch_code: "0301224510",
+            count: 2,
+            trends: [
+              { year: 2025, round: 1, level: "SL", percentile: 99.72 },
+              { year: 2025, round: 2, level: "SL", percentile: 99.64 },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <CompareDrawer
+          open
+          colleges={[
+            {
+              college: "COEP Technological University",
+              college_code: "16006",
+              branch: "Computer Engineering",
+              branch_code: "1600624510",
+              division: "Pune Division",
+              status: "Government Autonomous",
+              min_cutoff: 99.78,
+              max_cutoff: 99.85,
+              best_merit_rank: 45,
+              closing_merit_rank: 89,
+            },
+            {
+              college: "VJTI Mumbai",
+              college_code: "03012",
+              branch: "Computer Engineering",
+              branch_code: "0301224510",
+              division: "Mumbai Division",
+              status: "Government-Aided Autonomous",
+              min_cutoff: 99.64,
+              max_cutoff: 99.72,
+              best_merit_rank: 95,
+              closing_merit_rank: 140,
+            },
+          ]}
+          submittedCategory="GOPENS"
+          submittedPercentile={99.8}
+          onClose={vi.fn()}
+          onRemoveCollege={vi.fn()}
+          onToggleSave={vi.fn()}
+          getSavedMatch={() => null}
+          savingBranchCode={null}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText(/Compare 2 Selected Choices/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole("img", { name: /Side-by-side CAP round cutoff comparison chart/i }),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText("Government Autonomous")).toBeInTheDocument();
+    expect(screen.getByText("#45 – #89")).toBeInTheDocument();
+
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/\b(FastAPI|MySQL|JWT|ECS|401|409|500)\b/);
+  });
+
+  it("navigates SearchableSelect options using ArrowDown and Enter keys", () => {
+    const onChange = vi.fn();
+    render(
+      <SearchableSelect
+        label="Seat Category"
+        value="GOPENS"
+        options={[
+          { value: "All", label: "All Categories" },
+          { value: "GOPENS", label: "General Open" },
+          { value: "TFWS", label: "Tuition Fee Waiver" },
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Seat Category/i }));
+    const searchInput = screen.getByLabelText(/Search Seat Category/i);
+    fireEvent.keyDown(searchInput, { key: "ArrowDown" });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    expect(onChange).toHaveBeenCalledWith("TFWS");
   });
 });

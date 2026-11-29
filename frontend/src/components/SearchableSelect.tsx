@@ -27,8 +27,11 @@ export function SearchableSelect({
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const optionRefs = useRef<Array<HTMLLIElement | null>>([]);
   const buttonId = useId();
   const listboxId = useId();
 
@@ -53,6 +56,10 @@ export function SearchableSelect({
       setQuery("");
       return;
     }
+
+    const selectedIdx = filteredOptions.findIndex((opt) => opt.value === value);
+    setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
+
     const timer = setTimeout(() => {
       searchInputRef.current?.focus();
     }, 0);
@@ -65,6 +72,7 @@ export function SearchableSelect({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     }
 
@@ -75,7 +83,61 @@ export function SearchableSelect({
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (!open || filteredOptions.length === 0) return;
+    const clamped = Math.min(Math.max(activeIndex, 0), filteredOptions.length - 1);
+    const activeEl = optionRefs.current[clamped];
+    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+      activeEl.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeIndex, open, filteredOptions.length]);
+
+  function selectOption(optValue: string) {
+    onChange(optValue);
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  function handleSearchKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (filteredOptions.length === 0) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+      return;
+    }
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % filteredOptions.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((prev) => (prev - 1 + filteredOptions.length) % filteredOptions.length);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setActiveIndex(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActiveIndex(filteredOptions.length - 1);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const target = filteredOptions[activeIndex];
+      if (target) {
+        selectOption(target.value);
+      }
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+  }
+
+  const activeOptionId =
+    open && filteredOptions[activeIndex] ? `${listboxId}-opt-${activeIndex}` : undefined;
 
   return (
     <div ref={containerRef} className="relative">
@@ -87,6 +149,7 @@ export function SearchableSelect({
       </label>
 
       <button
+        ref={triggerRef}
         id={buttonId}
         type="button"
         disabled={disabled}
@@ -118,16 +181,25 @@ export function SearchableSelect({
               ref={searchInputRef}
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(0);
+              }}
+              onKeyDown={handleSearchKeyDown}
               placeholder={searchPlaceholder}
               aria-label={`Search ${label}`}
+              aria-controls={listboxId}
+              aria-activedescendant={activeOptionId}
               className="w-full bg-transparent text-[13.5px] text-ink placeholder:text-ink-muted focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 aria-label="Clear filter text"
-                onClick={() => setQuery("")}
+                onClick={() => {
+                  setQuery("");
+                  setActiveIndex(0);
+                }}
                 className="rounded p-1 text-ink-muted hover:text-ink"
               >
                 <X size={14} />
@@ -146,18 +218,30 @@ export function SearchableSelect({
                 No matching options found.
               </li>
             ) : (
-              filteredOptions.map((opt) => {
+              filteredOptions.map((opt, idx) => {
                 const isSelected = opt.value === value;
+                const isActive = idx === activeIndex;
                 return (
-                  <li key={opt.value} role="option" aria-selected={isSelected}>
+                  <li
+                    key={opt.value}
+                    id={`${listboxId}-opt-${idx}`}
+                    ref={(el) => {
+                      optionRefs.current[idx] = el;
+                    }}
+                    role="option"
+                    aria-selected={isSelected}
+                  >
                     <button
                       type="button"
-                      onClick={() => {
-                        onChange(opt.value);
-                        setOpen(false);
-                      }}
-                      className={`flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13.5px] transition-colors hover:bg-hover ${
-                        isSelected ? "bg-accent-tint font-medium text-accent" : "text-ink"
+                      tabIndex={-1}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onClick={() => selectOption(opt.value)}
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13.5px] transition-colors ${
+                        isSelected
+                          ? "bg-accent-tint font-medium text-accent"
+                          : isActive
+                            ? "bg-hover text-ink"
+                            : "text-ink hover:bg-hover"
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2">

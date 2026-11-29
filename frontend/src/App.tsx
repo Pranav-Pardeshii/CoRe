@@ -1,11 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { GitCompareArrows, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchRecommendations } from "./api/client";
 import { ApiClientError } from "./api/errors";
 import type { EligibleCollege } from "./api/types";
 import { AuthModal } from "./components/AuthModal";
-import { CollegeResults } from "./components/CollegeResults";
+import { CollegeResults, MAX_COMPARE_COLLEGES } from "./components/CollegeResults";
+import { CompareDrawer } from "./components/CompareDrawer";
 import { FilterBar } from "./components/FilterBar";
 import { Header } from "./components/Header";
 import { ShortlistView } from "./components/ShortlistView";
@@ -31,6 +32,8 @@ export function App() {
   const [filters, setFilters] = useState<ExplorerFilters>(initialParsed.filters);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [trendsCollege, setTrendsCollege] = useState<EligibleCollege | null>(null);
+  const [comparedColleges, setComparedColleges] = useState<EligibleCollege[]>([]);
+  const [compareDrawerOpen, setCompareDrawerOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; tone: "ok" | "error" } | null>(
     null,
   );
@@ -81,6 +84,9 @@ export function App() {
       filters.category,
       filters.branch,
       filters.division,
+      filters.search,
+      filters.instituteType,
+      filters.sortBy,
       filters.page,
       filters.pageSize,
     ],
@@ -91,6 +97,9 @@ export function App() {
           category: filters.category,
           branch: filters.branch,
           division: filters.division,
+          search: filters.search,
+          institute_type: filters.instituteType,
+          sort_by: filters.sortBy,
           page: filters.page,
           page_size: filters.pageSize,
         },
@@ -101,6 +110,11 @@ export function App() {
   });
 
   const shortlist = useSavedShortlist();
+
+  const comparedBranchCodes = useMemo(
+    () => new Set(comparedColleges.map((c) => c.branch_code)),
+    [comparedColleges],
+  );
 
   function showToast(text: string, tone: "ok" | "error") {
     setToastMessage({ text, tone });
@@ -144,6 +158,33 @@ export function App() {
     }
   }
 
+  function handleToggleCompare(college: EligibleCollege) {
+    setComparedColleges((prev) => {
+      const exists = prev.some((c) => c.branch_code === college.branch_code);
+      if (exists) {
+        const next = prev.filter((c) => c.branch_code !== college.branch_code);
+        if (next.length < 2) {
+          setCompareDrawerOpen(false);
+        }
+        return next;
+      }
+      if (prev.length >= MAX_COMPARE_COLLEGES) {
+        return prev;
+      }
+      return [...prev, college];
+    });
+  }
+
+  function handleRemoveCompared(branchCode: string) {
+    setComparedColleges((prev) => {
+      const next = prev.filter((c) => c.branch_code !== branchCode);
+      if (next.length < 2) {
+        setCompareDrawerOpen(false);
+      }
+      return next;
+    });
+  }
+
   const catalogErrorMessage =
     catalogQuery.error instanceof Error ? catalogQuery.error.message : null;
   const recommenderErrorMessage =
@@ -160,7 +201,11 @@ export function App() {
         onOpenAuthModal={() => setAuthModalOpen(true)}
       />
 
-      <main className="mx-auto max-w-[1320px] px-4 py-4 sm:px-6 sm:py-5">
+      <main
+        className={`mx-auto max-w-[1320px] px-4 py-4 sm:px-6 sm:py-5 ${
+          activeView === "explorer" && comparedColleges.length > 0 ? "pb-24" : ""
+        }`}
+      >
         {sessionBanner && (
           <div
             role="alert"
@@ -228,6 +273,8 @@ export function App() {
                   ...prev,
                   branch: "All",
                   division: "All",
+                  instituteType: "All",
+                  search: "",
                   page: 1,
                 }))
               }
@@ -239,6 +286,8 @@ export function App() {
               onToggleSave={(college) => void handleToggleSave(college)}
               getSavedMatch={shortlist.getSavedMatch}
               savingBranchCode={savingBranchCode}
+              comparedBranchCodes={comparedBranchCodes}
+              onToggleCompare={handleToggleCompare}
             />
           </>
         ) : (
@@ -260,11 +309,79 @@ export function App() {
         )}
       </main>
 
+      {/* Sticky Bottom Comparison Tray */}
+      {activeView === "explorer" && comparedColleges.length > 0 && (
+        <div
+          role="region"
+          aria-label="Comparison tray"
+          className="no-print fixed right-0 bottom-0 left-0 z-30 border-t border-rule-strong bg-surface/95 backdrop-blur-xs"
+        >
+          <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="tabular-nums font-mono text-[12px] font-semibold text-ink-secondary">
+                Compare ({comparedColleges.length}/{MAX_COMPARE_COLLEGES}):
+              </span>
+              {comparedColleges.map((c) => (
+                <span
+                  key={c.branch_code}
+                  className="inline-flex max-w-[230px] items-center gap-1.5 rounded-[4px] border border-rule-strong bg-recessed px-2 py-1 text-[12px] font-medium text-ink"
+                >
+                  <span className="tabular-nums font-mono text-ink-secondary">{c.branch_code}</span>
+                  <span className="truncate">{c.college}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${c.college} from comparison tray`}
+                    onClick={() => handleRemoveCompared(c.branch_code)}
+                    className="rounded p-0.5 text-ink-muted hover:text-ink"
+                  >
+                    <X size={13} />
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setComparedColleges([]);
+                  setCompareDrawerOpen(false);
+                }}
+                className="min-h-[38px] rounded-[4px] border border-rule-strong bg-surface px-3 py-1 text-[12.5px] font-medium text-ink-secondary hover:bg-hover hover:text-ink"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                disabled={comparedColleges.length < 2}
+                onClick={() => setCompareDrawerOpen(true)}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] bg-accent px-3.5 py-1 text-[13px] font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-45"
+              >
+                <GitCompareArrows size={15} />
+                <span>Compare Side-by-Side</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <TrendsSheet
         college={trendsCollege}
         submittedCategory={filters.category}
         submittedPercentile={filters.percentile}
         onClose={() => setTrendsCollege(null)}
+      />
+
+      <CompareDrawer
+        open={compareDrawerOpen}
+        colleges={comparedColleges}
+        submittedCategory={filters.category}
+        submittedPercentile={filters.percentile}
+        onClose={() => setCompareDrawerOpen(false)}
+        onRemoveCollege={handleRemoveCompared}
+        onToggleSave={(college) => void handleToggleSave(college)}
+        getSavedMatch={shortlist.getSavedMatch}
+        savingBranchCode={savingBranchCode}
       />
 
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />

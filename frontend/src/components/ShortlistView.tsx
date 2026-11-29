@@ -46,6 +46,7 @@ interface SortableRowProps {
   isReordering: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
+  onMoveToPosition: (targetIndex: number) => void;
   onRemove: () => void;
 }
 
@@ -79,8 +80,12 @@ function SortableShortlistRow({
   isReordering,
   onMoveUp,
   onMoveDown,
+  onMoveToPosition,
   onRemove,
 }: SortableRowProps) {
+  const [editingPosition, setEditingPosition] = useState(false);
+  const [positionInput, setPositionInput] = useState(String(index + 1));
+
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: isReordering,
@@ -90,6 +95,22 @@ function SortableShortlistRow({
     transform: CSS.Transform.toString(transform),
     transition,
   };
+
+  function openPositionEditor() {
+    if (isReordering || total <= 1) return;
+    setPositionInput(String(index + 1));
+    setEditingPosition(true);
+  }
+
+  function submitPositionEdit() {
+    const parsed = Number.parseInt(positionInput.trim(), 10);
+    setEditingPosition(false);
+    if (!Number.isFinite(parsed)) return;
+    const clampedTargetIndex = Math.min(Math.max(parsed, 1), total) - 1;
+    if (clampedTargetIndex !== index) {
+      onMoveToPosition(clampedTargetIndex);
+    }
+  }
 
   return (
     <li
@@ -111,9 +132,48 @@ function SortableShortlistRow({
           <GripVertical size={16} />
         </button>
 
-        <span className="tabular-nums mt-0.5 inline-flex min-w-[36px] shrink-0 items-center justify-center rounded-[4px] border border-rule-strong bg-recessed px-2 py-0.5 font-mono text-[12.5px] font-semibold text-ink">
-          #{index + 1}
-        </span>
+        {editingPosition ? (
+          <form
+            className="no-print mt-0.5 flex shrink-0 items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitPositionEdit();
+            }}
+          >
+            <input
+              type="number"
+              min={1}
+              max={total}
+              autoFocus
+              aria-label="Move preference to position"
+              value={positionInput}
+              onChange={(e) => setPositionInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setEditingPosition(false);
+                }
+              }}
+              className="tabular-nums h-8 w-14 rounded-[4px] border border-accent bg-surface px-1.5 text-center font-mono text-[12.5px] font-semibold text-ink"
+            />
+            <button
+              type="submit"
+              className="h-8 rounded-[4px] bg-accent px-2 text-[11.5px] font-semibold text-accent-ink hover:bg-accent-hover"
+            >
+              Go
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            disabled={isReordering || total <= 1}
+            onClick={openPositionEditor}
+            title={total > 1 ? "Click to jump to a position" : undefined}
+            aria-label={`Preference #${index + 1}. Click to move to another position`}
+            className="tabular-nums mt-0.5 inline-flex min-h-[30px] min-w-[36px] shrink-0 items-center justify-center rounded-[4px] border border-rule-strong bg-recessed px-2 py-0.5 font-mono text-[12.5px] font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-default disabled:hover:border-rule-strong disabled:hover:text-ink"
+          >
+            #{index + 1}
+          </button>
+        )}
 
         <div className="min-w-0">
           {item.branch_code && (
@@ -218,6 +278,12 @@ export function ShortlistView({
     const target = index + delta;
     if (target < 0 || target >= items.length) return;
     void commitOrder(arrayMove(items, index, target));
+  }
+
+  function handleMoveToPosition(fromIndex: number, targetIndex: number) {
+    if (isReordering) return;
+    if (targetIndex < 0 || targetIndex >= items.length || fromIndex === targetIndex) return;
+    void commitOrder(arrayMove(items, fromIndex, targetIndex));
   }
 
   async function handleDelete(itemId: number) {
@@ -459,6 +525,7 @@ export function ShortlistView({
                     isReordering={isReordering}
                     onMoveUp={() => handleStepMove(idx, -1)}
                     onMoveDown={() => handleStepMove(idx, 1)}
+                    onMoveToPosition={(targetIdx) => handleMoveToPosition(idx, targetIdx)}
                     onRemove={() => void handleDelete(item.id)}
                   />
                 ))}

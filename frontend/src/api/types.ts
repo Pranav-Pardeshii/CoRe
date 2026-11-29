@@ -4,14 +4,20 @@ export interface CatalogFiltersResponse {
   divisions: string[];
   years: number[];
   levels: string[];
+  institute_types?: string[];
 }
 
 export interface EligibleCollege {
   college: string;
+  college_code?: string;
   branch: string;
   branch_code: string;
+  division?: string | null;
+  status?: string | null;
   min_cutoff: number;
   max_cutoff: number;
+  best_merit_rank?: number | null;
+  closing_merit_rank?: number | null;
 }
 
 export interface RecommenderResponse {
@@ -19,11 +25,16 @@ export interface RecommenderResponse {
   count: number;
 }
 
+export type SortByOption = "max_cutoff_desc" | "min_cutoff_desc" | "closest_match";
+
 export interface RecommenderParams {
   percentile: number;
   category: string;
   branch: string;
   division: string;
+  search?: string;
+  institute_type?: string;
+  sort_by?: SortByOption;
   page: number;
   page_size: number;
 }

@@ -1,3 +1,4 @@
+import type { SortByOption } from "../api/types";
 import { parsePercentileInput } from "./formatters";
 
 export type AppView = "explorer" | "shortlist";
@@ -8,12 +9,28 @@ export interface ExplorerFilters {
   category: string;
   branch: string;
   division: string;
+  search: string;
+  instituteType: string;
+  sortBy: SortByOption;
   page: number;
   pageSize: number;
 }
 
 export const DEFAULT_PAGE_SIZE = 10;
 export const ALLOWED_PAGE_SIZES = [10, 20, 30] as const;
+
+const ALLOWED_SORT_BY: readonly SortByOption[] = [
+  "max_cutoff_desc",
+  "min_cutoff_desc",
+  "closest_match",
+];
+
+function parseSortBy(raw: string | null): SortByOption {
+  if (raw && (ALLOWED_SORT_BY as readonly string[]).includes(raw)) {
+    return raw as SortByOption;
+  }
+  return "max_cutoff_desc";
+}
 
 export function getDefaultFilters(availableCategories?: readonly string[]): ExplorerFilters {
   const defaultCategory =
@@ -29,16 +46,19 @@ export function getDefaultFilters(availableCategories?: readonly string[]): Expl
     category: defaultCategory,
     branch: "All",
     division: "All",
+    search: "",
+    instituteType: "All",
+    sortBy: "max_cutoff_desc",
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
   };
 }
 
 export function parseFiltersFromSearch(
-  search: string,
+  searchQuery: string,
   availableCategories?: readonly string[],
 ): { view: AppView; filters: ExplorerFilters; hasExplicitQuery: boolean } {
-  const params = new URLSearchParams(search);
+  const params = new URLSearchParams(searchQuery);
   const defaults = getDefaultFilters(availableCategories);
 
   const rawView = params.get("view");
@@ -56,6 +76,15 @@ export function parseFiltersFromSearch(
   const rawDivision = params.get("division");
   const division = rawDivision && rawDivision.trim() ? rawDivision.trim() : "All";
 
+  const rawSearch = params.get("search");
+  const search = rawSearch ? rawSearch.trim() : "";
+
+  const rawInstituteType = params.get("institute_type");
+  const instituteType =
+    rawInstituteType && rawInstituteType.trim() ? rawInstituteType.trim() : "All";
+
+  const sortBy = parseSortBy(params.get("sort_by"));
+
   const rawPage = Number(params.get("page"));
   const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
 
@@ -69,7 +98,10 @@ export function parseFiltersFromSearch(
     params.has("percentile") ||
     params.has("category") ||
     params.has("branch") ||
-    params.has("division");
+    params.has("division") ||
+    params.has("search") ||
+    params.has("institute_type") ||
+    params.has("sort_by");
 
   return {
     view,
@@ -83,6 +115,9 @@ export function parseFiltersFromSearch(
       category,
       branch,
       division,
+      search,
+      instituteType,
+      sortBy,
       page,
       pageSize,
     },
@@ -104,6 +139,16 @@ export function serializeFiltersToSearch(
   }
   if (filters.division !== "All") {
     params.set("division", filters.division);
+  }
+  const trimmedSearch = filters.search.trim();
+  if (trimmedSearch) {
+    params.set("search", trimmedSearch);
+  }
+  if (filters.instituteType !== "All") {
+    params.set("institute_type", filters.instituteType);
+  }
+  if (filters.sortBy !== "max_cutoff_desc") {
+    params.set("sort_by", filters.sortBy);
   }
   if (filters.page > 1) {
     params.set("page", String(filters.page));
