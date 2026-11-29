@@ -1,21 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { fetchTrends } from "../api/client";
 import type { EligibleCollege, TrendPoint } from "../api/types";
 import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
-import { formatAxisPercentile, formatPercentile } from "../lib/formatters";
+import { formatPercentile } from "../lib/formatters";
+import { CutoffLineChart, type CutoffSeries, type SeriesMarker } from "./CutoffLineChart";
 
 interface TrendsSheetProps {
   college: EligibleCollege | null;
@@ -36,6 +26,9 @@ const YEAR_SERIES_COLORS = [
   "oklch(0.410 0.095 178)", // Spruce Teal
   "oklch(0.500 0.115 74)", // Warm Ochre
 ];
+
+const YEAR_SERIES_MARKERS: SeriesMarker[] = ["circle", "square", "diamond", "circle"];
+const YEAR_SERIES_DASHES: Array<string | undefined> = [undefined, "5 4", undefined, "2 3"];
 
 export function groupTrendsByLevel(trends: readonly TrendPoint[]): {
   levels: string[];
@@ -61,10 +54,11 @@ export function groupTrendsByLevel(trends: readonly TrendPoint[]): {
 export function buildRoundSeriesForLevel(points: readonly TrendPoint[]): {
   chartData: ChartRoundRow[];
   years: number[];
+  rounds: number[];
   yDomain: [number, number];
 } {
   if (points.length === 0) {
-    return { chartData: [], years: [], yDomain: [0, 100] };
+    return { chartData: [], years: [], rounds: [], yDomain: [0, 100] };
   }
 
   const years = Array.from(new Set(points.map((p) => p.year))).sort((a, b) => b - a);
@@ -96,7 +90,7 @@ export function buildRoundSeriesForLevel(points: readonly TrendPoint[]): {
     Math.min(100, Number((maxVal + 1).toFixed(4))),
   ];
 
-  return { chartData, years, yDomain };
+  return { chartData, years, rounds, yDomain };
 }
 
 export function TrendsSheet({
@@ -145,8 +139,25 @@ export function TrendsSheet({
     ? selectedLevel
     : (grouped.levels[0] ?? "");
   const activePoints = activeLevel ? (grouped.byLevel[activeLevel] ?? []) : [];
-  const { chartData, years, yDomain } = buildRoundSeriesForLevel(activePoints);
+  const { years, rounds, yDomain } = buildRoundSeriesForLevel(activePoints);
   const categoryInfo = decodeCategory(queryCategory);
+
+  const chartSeries: CutoffSeries[] = years.map((year, idx) => {
+    const pointsByRound: Record<number, number> = {};
+    for (const pt of activePoints) {
+      if (pt.year === year) {
+        pointsByRound[pt.round] = pt.percentile;
+      }
+    }
+    return {
+      id: String(year),
+      label: `Admission ${year}`,
+      color: YEAR_SERIES_COLORS[idx % YEAR_SERIES_COLORS.length] ?? "oklch(0.390 0.115 262)",
+      dashArray: YEAR_SERIES_DASHES[idx % YEAR_SERIES_DASHES.length],
+      marker: YEAR_SERIES_MARKERS[idx % YEAR_SERIES_MARKERS.length] ?? "circle",
+      points: pointsByRound,
+    };
+  });
 
   return (
     <div
@@ -257,71 +268,14 @@ export function TrendsSheet({
                   </span>
                 </div>
 
-                <div className="h-[240px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
-                      data={chartData}
-                      margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
-                    >
-                      <CartesianGrid stroke="oklch(0.892 0.006 252)" strokeDasharray="3 3" />
-                      <XAxis
-                        dataKey="roundLabel"
-                        tick={{ fontSize: 12, fill: "oklch(0.425 0.014 260)" }}
-                      />
-                      <YAxis
-                        domain={yDomain}
-                        width={54}
-                        tickFormatter={(v: number) => formatAxisPercentile(v)}
-                        tick={{ fontSize: 11.5, fill: "oklch(0.425 0.014 260)" }}
-                      />
-                      <Tooltip
-                        formatter={(value: unknown, name: unknown) => [
-                          formatPercentile(Number(value)),
-                          String(name).replace("y_", "Year "),
-                        ]}
-                        contentStyle={{
-                          backgroundColor: "oklch(1 0 0)",
-                          border: "1px solid oklch(0.785 0.010 252)",
-                          borderRadius: "4px",
-                          fontSize: "12.5px",
-                        }}
-                      />
-                      <Legend
-                        formatter={(value: string) => value.replace("y_", "Admission ")}
-                        wrapperStyle={{ fontSize: "12px" }}
-                      />
-                      {submittedPercentile >= yDomain[0] && submittedPercentile <= yDomain[1] && (
-                        <ReferenceLine
-                          y={submittedPercentile}
-                          stroke="oklch(0.410 0.095 178)"
-                          strokeDasharray="4 4"
-                          label={{
-                            value: "Your %ile",
-                            position: "insideTopRight",
-                            fill: "oklch(0.410 0.095 178)",
-                            fontSize: 11,
-                          }}
-                        />
-                      )}
-                      {years.map((year, idx) => (
-                        <Line
-                          key={year}
-                          type="monotone"
-                          dataKey={`y_${year}`}
-                          name={`y_${year}`}
-                          stroke={YEAR_SERIES_COLORS[idx % YEAR_SERIES_COLORS.length]}
-                          strokeWidth={2.25}
-                          strokeDasharray={
-                            idx === 1 ? "5 4" : idx === 3 ? "2 3" : undefined
-                          }
-                          dot={{ r: 4 }}
-                          activeDot={{ r: 6 }}
-                          connectNulls
-                        />
-                      ))}
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
+                <CutoffLineChart
+                  rounds={rounds}
+                  series={chartSeries}
+                  yDomain={yDomain}
+                  referenceValue={submittedPercentile}
+                  referenceLabel="Your %ile"
+                  ariaLabel={`Historical CAP round closing percentiles for ${college.college} — ${college.branch}`}
+                />
               </div>
 
               {/* Compact exact-value reference table */}
@@ -335,19 +289,19 @@ export function TrendsSheet({
                       <th className="px-3 py-2 text-right">Closing Percentile</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-rule">
-                    {activePoints.map((pt) => (
-                      <tr key={`${pt.year}-${pt.round}-${pt.level}`} className="bg-surface">
-                        <td className="tabular-nums px-3 py-2 font-mono text-[13px] text-ink">
+                  <tbody className="divide-y divide-rule text-[13px]">
+                    {activePoints.map((pt, idx) => (
+                      <tr key={`${pt.year}-${pt.round}-${pt.level}-${idx}`} className="bg-surface">
+                        <td className="tabular-nums px-3 py-2 font-mono font-medium text-ink">
                           {pt.year}
                         </td>
-                        <td className="tabular-nums px-3 py-2 font-mono text-[13px] text-ink-secondary">
+                        <td className="tabular-nums px-3 py-2 font-mono text-ink-secondary">
                           R{pt.round}
                         </td>
-                        <td className="px-3 py-2 text-[12.5px] text-ink-secondary">
-                          <span className="font-mono">{pt.level}</span>
+                        <td className="px-3 py-2 font-mono text-[12px] text-ink-secondary">
+                          {pt.level}
                         </td>
-                        <td className="tabular-nums px-3 py-2 text-right font-mono text-[13px] font-semibold text-ink">
+                        <td className="tabular-nums px-3 py-2 text-right font-mono font-semibold text-ink">
                           {formatPercentile(pt.percentile)}
                         </td>
                       </tr>
