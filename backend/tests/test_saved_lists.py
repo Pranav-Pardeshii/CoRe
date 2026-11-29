@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from backend.app.core.config import Settings
@@ -7,7 +7,8 @@ from backend.app.core.security import create_access_token
 from backend.app.infrastructure.database.session import get_db_session
 from backend.app.main import create_app
 from backend.app.modules.catalog.repository import BranchCollegeInfo
-from backend.app.modules.saved_lists.schemas import SavedListReorderRequest
+from backend.app.modules.saved_lists.repository import SavedListRepository
+from backend.app.modules.saved_lists.schemas import SavedListItemOut, SavedListReorderRequest
 from backend.app.modules.saved_lists.service import MAX_SAVED_LIST_ITEMS, SavedListService
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -155,3 +156,46 @@ def test_saved_list_endpoints_require_auth(test_settings: Settings) -> None:
         )
         assert resp.status_code == 422
         assert resp.headers.get("Cache-Control") == "no-store"
+
+        # Authenticated GET /saved-lists/ includes college_code and branch_code
+        mock_result = MagicMock()
+        mock_result.all.return_value = [
+            (7, "06271", "0627124510", "PICT", "Computer Engineering"),
+        ]
+        mock_session.execute.return_value = mock_result
+        get_resp = client.get(
+            "/saved-lists/",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert get_resp.status_code == 200
+        assert get_resp.json() == {
+            "saved_list": [
+                {
+                    "id": 7,
+                    "college_code": "06271",
+                    "branch_code": "0627124510",
+                    "college_name": "PICT",
+                    "branch_name": "Computer Engineering",
+                }
+            ]
+        }
+
+
+async def test_saved_list_repository_list_items_maps_codes() -> None:
+    session = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.all.return_value = [
+        (10, "03012", "0301219110", "VJTI", "Civil Engineering"),
+    ]
+    session.execute.return_value = mock_result
+
+    items = await SavedListRepository().list_items(session, user_id=5)
+    assert items == [
+        SavedListItemOut(
+            id=10,
+            college_code="03012",
+            branch_code="0301219110",
+            college_name="VJTI",
+            branch_name="Civil Engineering",
+        )
+    ]

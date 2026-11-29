@@ -85,7 +85,13 @@ class SavedListRepository:
 
     async def list_items(self, session: AsyncSession, user_id: int) -> list[SavedListItemOut]:
         stmt = (
-            select(SavedListItem.id, SavedListItem.college_name, SavedListItem.branch_name)
+            select(
+                SavedListItem.id,
+                SavedListItem.college_code,
+                SavedListItem.branch_code,
+                SavedListItem.college_name,
+                SavedListItem.branch_name,
+            )
             .where(SavedListItem.user_id == user_id)
             .order_by(SavedListItem.sort_order.asc())
         )
@@ -93,8 +99,10 @@ class SavedListRepository:
         return [
             SavedListItemOut(
                 id=int(row[0]),
-                college_name=row[1],
-                branch_name=row[2],
+                college_code=row[1],
+                branch_code=row[2],
+                college_name=row[3],
+                branch_name=row[4],
             )
             for row in query_result.all()
         ]

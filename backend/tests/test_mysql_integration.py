@@ -369,6 +369,12 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                 "saved_list"
             ]
             assert len(alice_items) == 3
+            assert [item["branch_code"] for item in alice_items] == [
+                "0627124510",
+                "0627124610",
+                "0627137210",
+            ]
+            assert all(item["college_code"] == "06271" for item in alice_items)
             id1, id2, id3 = [item["id"] for item in alice_items]
 
             bob_items = (await client.get("/saved-lists/", headers=bob_headers)).json()[

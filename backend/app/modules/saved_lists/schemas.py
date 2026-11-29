@@ -25,6 +25,8 @@ class SavedListItemOut(BaseModel):
     """Saved list item returned to the client."""
 
     id: int
+    college_code: str
+    branch_code: str
     college_name: str
     branch_name: str
 
