@@ -24,17 +24,20 @@ def reset_request_id(token: Token[str]) -> None:
 
 
 def get_trace_id() -> str:
-    """Return the current Google Cloud trace ID if present."""
+    """Return the current distributed trace ID if present.
+
+    Supports X-Amzn-Trace-Id and X-Cloud-Trace-Context formats.
+    """
     return _trace_ctx.get()
 
 
 def set_trace_id(trace_id: str) -> Token[str]:
-    """Bind a Google Cloud trace ID to the current async context."""
+    """Bind a distributed trace ID to the current async context."""
     return _trace_ctx.set(trace_id)
 
 
 def reset_trace_id(token: Token[str]) -> None:
-    """Reset the Google Cloud trace ID ContextVar."""
+    """Reset the trace ID ContextVar."""
     _trace_ctx.reset(token)
 
 
@@ -48,7 +51,7 @@ class RequestIdFilter(logging.Filter):
 
 
 class JsonLogFormatter(logging.Formatter):
-    """Format log records as JSON compatible with Google Cloud Logging."""
+    """Format log records as structured JSON for cloud logging aggregators."""
 
     def __init__(self, gcp_project_id: str | None = None) -> None:
         super().__init__()

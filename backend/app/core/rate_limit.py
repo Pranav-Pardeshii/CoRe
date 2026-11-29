@@ -13,8 +13,8 @@ _DEFAULT_MAX_TRACKED_KEYS = 10_000
 class InMemoryRateLimiter:
     """Process-local sliding-window rate limiter with O(1) LRU eviction.
 
-    Note: In-memory counters are local to a single Python process. Use Cloud Armor or an
-    edge/shared store for global multi-instance enforcement across Cloud Run instances.
+    Note: In-memory counters are local to a single Python process. Use AWS WAF or a
+    shared store for global multi-instance enforcement across scaled ECS tasks.
     """
 
     def __init__(self, max_keys: int = _DEFAULT_MAX_TRACKED_KEYS) -> None:

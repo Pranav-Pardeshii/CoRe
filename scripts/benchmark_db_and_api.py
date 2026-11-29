@@ -49,6 +49,18 @@ def _reset_and_migrate_bench_db(
     password: str,
     database: str,
 ) -> None:
+    # Fail-closed guard: refuse to DROP DATABASE on non-loopback hosts or non-bench databases.
+    loopback_hosts = {"localhost", "127.0.0.1", "::1"}
+    if host not in loopback_hosts:
+        raise RuntimeError(
+            f"DROP DATABASE refused: host '{host}' is not a loopback host ({loopback_hosts})."
+        )
+    if database != "core_bench" and not database.endswith("_bench"):
+        raise RuntimeError(
+            f"DROP DATABASE refused: database '{database}' is not 'core_bench' "
+            "and does not end with '_bench'."
+        )
+
     conn = mysql.connector.connect(host=host, port=port, user=user, password=password)
     try:
         cur = conn.cursor()

@@ -47,5 +47,8 @@ frontend/.env
 frontend/.env.local
 frontend/.vite/
 
+# Archives
+*.zip
+
 # Impeccable transient local artifacts (keep PRODUCT.md and DESIGN.md tracked)
 .impeccable/
