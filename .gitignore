@@ -21,6 +21,7 @@ csvs
 /csvs
 .csv
 *.csv
+!data/sample_cutoffs.csv
 
 
 # PDFs
@@ -28,7 +29,7 @@ PDFs
 .pdf
 /PDFs
 
-# Aiven credentials
+# Database TLS CA bundles
 ca.pem
 backend/global-bundle.pem
 

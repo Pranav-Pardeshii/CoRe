@@ -1,0 +1,277 @@
+college_code,college_name,branch_code,branch_name,status,division,year,round,level,stage,category,rank,percentile
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2022,1,SL,I,GOPENS,11279,93.8419335
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2022,1,SL,I,GOPENS,5882,96.7270799
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,1,HU_HU,I,GOPENH,121956,1.4547046
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,1,HU_OHU,I,GOPENH,74086,54.5241174
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,1,HU_OHU,I,GOBCH,104679,25.4603297
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2022,1,SL,I,GOPENS,4953,97.2111553
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2022,2,SL,I,GOPENS,11859,93.5685145
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2022,2,SL,I,GOPENS,7290,95.9847681
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,2,HU_HU,I,GOPENH,103232,26.9007793
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,2,HU_HU,I,GOBCH,119539,5.5595051
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,2,HU_OHU,I,GOBCH,117116,9.2499758
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2022,2,SL,I,GOPENS,5342,97.0259327
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2022,3,SL,I,GOPENS,9521,94.8196814
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2022,3,SL,I,GOPENS,7779,95.7384206
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,3,HU_HU,I,GOPENH,99689,31.5015186
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,3,HU_HU,I,GOBCH,109984,19.1072714
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2022,3,HU_OHU,I,GOBCH,76719,52.4476185
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2022,3,SL,I,GOPENS,5593,96.8671501
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2023,1,SL,I,GOPENS,12864,94.8920622
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2023,1,SL,I,GOPENS,5830,97.7553311
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,1,HU_HU,I,GOPENH,120026,30.9520229
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,1,HU_HU,I,GOBCH,140334,5.2332748
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,1,HU_OHU,I,GOBCH,85199,58.8704519
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2023,1,SL,I,GOPENS,5013,98.0707133
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2023,2,SL,I,GOPENS,10533,95.8828395
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2023,2,SL,I,GOPENS,6496,97.4973970
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,2,HU_HU,I,GOPENH,141210,3.9788785
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,2,HU_OHU,I,GOPENH,79000,63.3857031
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,2,HU_OHU,I,GOBCH,102397,46.4534231
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2023,2,SL,I,GOPENS,5417,97.9119196
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2023,3,SL,I,GOPENS,10421,95.9255039
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2023,3,SL,I,GOPENS,7057,97.2727273
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,3,HU_HU,I,GOPENH,114383,36.3578395
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,3,HU_HU,I,GOBCH,129474,20.5666554
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2023,3,HU_OHU,I,GOBCH,115222,36.0298810
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2023,3,SL,I,GOPENS,5478,97.8868814
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2024,1,SL,I,GOPENS,7872,97.3911937
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2024,1,SL,I,GOBCS,8931,97.0436452
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2024,1,SL,I,TFWS,5518,98.1177725
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2024,1,SL,I,EWS,13851,95.3932298
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2024,1,SL,I,GOPENS,7818,97.3975823
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2024,1,SL,I,GOBCS,8854,97.0583395
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2024,1,SL,I,TFWS,4077,98.5949295
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2024,1,SL,I,EWS,12126,95.9986676
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,GOPENS,4902,98.3309085
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,GOBCS,6660,97.7676159
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,TFWS,6005,97.9793081
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,EWS,9523,96.8688845
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,GOPENS,4933,98.3270274
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,TFWS,6023,97.9719902
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,GOPENS,432,99.8171467
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2024,1,SL,I,GOBCS,1291,99.4963062
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2024,1,HU_HU,I,GOPENH,9024,97.0110164
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2024,1,HU_HU,I,GOBCH,10050,96.6700602
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2024,1,HU_HU,I,LOBCH,8587,97.1452421
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2024,1,SL,I,TFWS,6239,97.8889628
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2024,1,SL,I,EWS,16572,94.5198836
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2024,1,SL,I,GOPENS,13394,95.5716924
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2024,1,SL,I,GOBCS,15104,95.0167998
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2024,1,SL,I,TFWS,9388,96.8957779
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2024,1,SL,I,EWS,24130,91.9393058
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOPENS,6077,97.9630015
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOBCS,7124,97.6202596
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,TFWS,4103,98.5847116
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,EWS,10223,96.6084697
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided Home University : Savitribai Phule Pune University,Pune Division,2024,1,HU_HU,I,GOPENH,65061,76.8897938
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided Home University : Savitribai Phule Pune University,Pune Division,2024,1,HU_HU,I,GOBCH,81965,70.2544031
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOPENS,577,99.7548103
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOBCS,897,99.6348220
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOPENS,7119,97.6202596
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOBCS,7933,97.3476817
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,TFWS,7101,97.6386926
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOPENS,4839,98.3388982
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOBCS,5446,98.1506878
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,TFWS,4561,98.4474421
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOPENS,4466,98.4718166
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,GOBCS,5749,98.0509496
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,TFWS,4428,98.4844069
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2024,1,SL,I,EWS,7810,97.4012008
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2024,2,SL,I,GOPENS,7574,97.4656463
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2024,2,SL,I,GOBCS,7985,97.3461799
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2024,2,SL,I,TFWS,8899,97.0497898
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2024,2,SL,I,EWS,9997,96.7175957
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2024,2,SL,I,GOPENS,8006,97.3352733
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2024,2,SL,I,GOBCS,9152,96.9716804
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2024,2,SL,I,EWS,11565,96.1824536
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2024,2,SL,I,GOPENS,5387,98.1803901
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2024,2,SL,I,GOBCS,7792,97.4360040
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2024,2,SL,I,TFWS,3523,98.7736437
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2024,2,SL,I,EWS,10527,96.5358932
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi,Mumbai Division,2024,2,SL,I,GOPENS,5514,98.1177725
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi,Mumbai Division,2024,2,SL,I,TFWS,6526,97.8143197
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2024,2,SL,I,GOPENS,510,99.7799736
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2024,2,SL,I,GOBCS,1658,99.3766363
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2024,2,SL,I,TFWS,850,99.6535534
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2024,2,SL,I,EWS,2650,99.0598067
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2024,2,HU_HU,I,GOPENH,6378,97.8575010
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2024,2,HU_HU,I,GOBCH,7815,97.3975823
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2024,2,HU_HU,I,LOBCH,11330,96.2437396
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2024,2,SL,I,TFWS,10599,96.5111495
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2024,2,SL,I,EWS,12799,95.7929744
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2024,2,SL,I,GOPENS,5329,98.1971664
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2024,2,SL,I,GOBCS,10580,96.5134500
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2024,2,SL,I,EWS,16606,94.4796463
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2024,2,SL,I,GOPENS,5622,98.0971812
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2024,2,SL,I,GOBCS,6143,97.9251183
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2024,2,SL,I,TFWS,5856,98.0237629
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2024,2,SL,I,EWS,7081,97.6396277
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2024,2,HU_HU,I,GOPENH,67951,76.0337773
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2024,2,HU_HU,I,GOBCH,82381,69.8140377
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2024,2,SL,I,GOPENS,708,99.7061786
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2024,2,SL,I,GOBCS,1106,99.5608926
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2024,2,SL,I,TFWS,617,99.7379986
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2024,2,SL,I,EWS,1108,99.5608926
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2024,2,SL,I,GOPENS,7869,97.3911937
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2024,2,SL,I,GOBCS,9399,96.8957779
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2024,2,SL,I,TFWS,7274,97.5763874
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2024,2,SL,I,EWS,13375,95.5784574
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2024,2,SL,I,GOPENS,4983,98.2928759
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2024,2,SL,I,GOBCS,5448,98.1506878
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2024,2,SL,I,TFWS,2838,99.0007078
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2024,2,SL,I,EWS,7233,97.5872939
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2024,2,SL,I,GOPENS,5226,98.2312987
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2024,2,SL,I,GOBCS,6008,97.9793081
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2024,2,SL,I,TFWS,4904,98.3309085
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2024,2,SL,I,EWS,9523,96.8688845
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2024,3,SL,I,TFWS,9964,96.7229568
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2024,3,SL,I,EWS,15308,94.8964961
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2024,3,SL,I,TFWS,4155,98.5704193
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2024,3,SL,I,GOPENS,4617,98.4208777
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2024,3,SL,I,GOBCS,5807,98.0461443
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2024,3,SL,I,TFWS,6704,97.7560024
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi,Mumbai Division,2024,3,SL,I,GOPENS,5038,98.2804674
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi,Mumbai Division,2024,3,SL,I,TFWS,6920,97.6997985
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2024,3,SL,I,GOPENS,324,99.8607121
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2024,3,SL,I,TFWS,9230,96.9367670
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2024,3,SL,I,GOPENS,3255,98.8552276
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2024,3,SL,I,GOBCS,10171,96.6266214
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2024,3,SL,I,GOPENS,6011,97.9793081
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2024,3,SL,I,GOBCS,7462,97.5087373
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2024,3,HU_HU,I,GOPENH,73221,73.7956676
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2024,3,HU_HU,I,GOBCH,73765,73.5848302
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2024,3,SL,I,GOPENS,714,99.7007854
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2024,3,SL,I,TFWS,455,99.8028497
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2024,3,SL,I,GOPENS,8033,97.3250291
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2024,3,SL,I,GOBCS,9117,96.9748411
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2024,3,SL,I,EWS,12868,95.7280585
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2024,3,SL,I,GOPENS,4868,98.3335411
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2024,3,SL,I,EWS,8379,97.2130313
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2024,3,SL,I,GOPENS,1358,99.4845147
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2025,1,SL,I,GOPENS,9196,97.3737374
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2025,1,SL,I,GOBCS,10583,96.9659622
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2025,1,SL,I,TFWS,7401,97.8664807
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Amravati Division,2025,1,SL,I,EWS,13724,96.0638523
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2025,1,SL,I,GOPENS,8780,97.4883820
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2025,1,SL,I,GOBCS,10166,97.0940053
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2025,1,SL,I,TFWS,5373,98.4177884
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous Home University : Autonomous Institute,Aurangabad Division,2025,1,SL,I,EWS,12837,96.3320463
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,GOPENS,5245,98.4709161
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,GOBCS,6294,98.1869508
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,TFWS,5136,98.4934988
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,EWS,14775,95.7536628
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,GOPENS,4404,98.7076945
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,TFWS,5886,98.2843648
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,GOPENS,684,99.7481977
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,GOBCS,1602,99.4805648
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,TFWS,839,99.6969697
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Mumbai Division,2025,1,SL,I,EWS,3227,99.0285279
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2025,1,HU_HU,I,GOPENH,11471,96.6904701
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2025,1,HU_HU,I,GOBCH,12578,96.3986014
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2025,1,HU_HU,I,LOBCH,11615,96.6725559
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2025,1,SL,I,TFWS,10149,97.0950888
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government Home University : Rashtrasant Tukadoji Maharaj Nagpur University,Nagpur Division,2025,1,SL,I,EWS,16372,95.2963277
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2025,1,SL,I,GOPENS,14282,95.8806117
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2025,1,SL,I,GOBCS,15993,95.4035220
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2025,1,SL,I,TFWS,8371,97.6001178
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Nashik Division,2025,1,SL,I,EWS,22416,93.5154990
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOPENS,5168,98.4901238
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOBCS,6277,98.1874979
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,TFWS,5825,98.2962990
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,EWS,9806,97.1954276
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided Home University : Savitribai Phule Pune University,Pune Division,2025,1,HU_HU,I,GOPENH,56736,82.8811189
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided Home University : Savitribai Phule Pune University,Pune Division,2025,1,HU_HU,I,GOBCH,62685,81.0403668
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOPENS,791,99.7116474
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOBCS,1097,99.6203413
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,TFWS,812,99.7051597
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,EWS,2090,99.3376329
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOPENS,7614,97.8211602
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOBCS,8548,97.5490028
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,TFWS,7594,97.8230582
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,EWS,15187,95.6356670
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOPENS,5328,98.4416943
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOBCS,5843,98.2863114
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,TFWS,4541,98.6608392
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOPENS,4694,98.6211176
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,GOBCS,6130,98.2326849
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,TFWS,4803,98.5804196
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous Home University : Autonomous Institute,Pune Division,2025,1,SL,I,EWS,10617,96.9568270
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2025,2,SL,I,GOPENS,9629,97.2320377
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2025,2,SL,I,GOBCS,9801,97.1954276
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2025,2,SL,I,TFWS,3578,98.9287476
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2025,2,SL,I,EWS,14920,95.7237762
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2025,2,SL,I,GOPENS,9753,97.2163775
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2025,2,SL,I,GOBCS,10740,96.9302120
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2025,2,SL,I,TFWS,6669,98.0856128
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2025,2,SL,I,GOPENS,4030,98.7879419
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2025,2,SL,I,GOBCS,6114,98.2326849
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2025,2,SL,I,TFWS,6777,98.0606808
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2025,2,SL,I,EWS,15486,95.5725809
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi,Mumbai Division,2025,2,SL,I,GOPENS,4523,98.6768077
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi,Mumbai Division,2025,2,SL,I,TFWS,6634,98.0868006
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2025,2,SL,I,GOPENS,885,99.6888112
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2025,2,SL,I,GOBCS,1797,99.4195062
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2025,2,SL,I,TFWS,1060,99.6297719
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2025,2,SL,I,EWS,3456,98.9622679
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2025,2,HU_HU,I,GOPENH,11507,96.6840510
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2025,2,SL,I,EWS,17091,95.0717753
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2025,2,SL,I,GOPENS,14761,95.7607533
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2025,2,SL,I,GOBCS,15797,95.4290064
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2025,2,SL,I,EWS,11659,96.6641485
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,2,SL,I,GOPENS,5918,98.2765883
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,2,SL,I,GOBCS,7086,97.9640927
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,2,SL,I,TFWS,5829,98.2885683
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,2,SL,I,EWS,10731,96.9302120
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2025,2,HU_HU,I,GOPENH,54691,83.5597353
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2025,2,HU_HU,I,GOBCH,64471,80.3575863
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2025,2,SL,I,GOPENS,943,99.6665096
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2025,2,SL,I,GOBCS,1274,99.5743366
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2025,2,SL,I,TFWS,1043,99.6349596
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2025,2,SL,I,EWS,2248,99.2992853
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,2,SL,I,GOPENS,7940,97.7282912
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,2,SL,I,GOBCS,8787,97.4883820
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,2,SL,I,TFWS,7931,97.7282912
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,2,SL,I,EWS,15366,95.6055328
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2025,2,SL,I,GOPENS,5349,98.4352625
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2025,2,SL,I,GOBCS,5845,98.2863114
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2025,2,SL,I,TFWS,4558,98.6520376
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2025,2,SL,I,EWS,9340,97.3358402
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2025,2,SL,I,GOPENS,3625,98.9197811
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2025,2,SL,I,GOBCS,6400,98.1588563
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2025,2,SL,I,EWS,13905,95.9991665
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2025,3,SL,I,GOPENS,10017,97.1220006
+01002,"Government College of Engineering, Amravati",0100224210,Computer Science and Engineering,Government Autonomous,Amravati Division,2025,3,SL,I,GOBCS,11290,96.7783105
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2025,3,SL,I,GOPENS,11983,96.5695839
+02008,"Government College of Engineering, Chhatrapati Sambhajinagar",0200824210,Computer Science and Engineering,Government Autonomous,Aurangabad Division,2025,3,SL,I,TFWS,8780,97.4883820
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2025,3,SL,I,GOPENS,4940,98.5548042
+03012,"Veermata Jijabai Technological Institute (VJTI), Matunga, Mumbai",0301219110,Civil Engineering,Government-Aided Autonomous,Mumbai Division,2025,3,SL,I,TFWS,6867,98.0192922
+03199,"Shri Vile Parle Kelvani Mandal's Dwarkadas J. Sanghvi College of Engineering, Vile Parle,Mumbai",0319937210,Electronics and Telecommunication Engg,Un-Aided Autonomous Linguistic Minority - Gujarathi,Mumbai Division,2025,3,SL,I,GOPENS,4854,98.5686454
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2025,3,SL,I,GOPENS,1067,99.6282391
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2025,3,SL,I,GOBCS,1817,99.4148380
+03215,"Bhartiya Vidya Bhavan's Sardar Patel Institute of Technology , Andheri, Mumbai",0321524510,Computer Engineering,Un-Aided Autonomous,Mumbai Division,2025,3,SL,I,EWS,2776,99.1528674
+04025,"Government College of Engineering, Nagpur",0402524210,Computer Science and Engineering,Government,Nagpur Division,2025,3,HU_HU,I,GOPENH,3657,98.9097204
+05121,"K. K. Wagh Institute of Engineering Education and Research, Nashik",0512124510,Computer Engineering,Un-Aided Autonomous,Nashik Division,2025,3,SL,I,GOPENS,13967,95.9989694
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,3,SL,I,GOPENS,5720,98.3424804
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,3,SL,I,GOBCS,7363,97.8834131
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,3,SL,I,TFWS,6405,98.1588563
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,3,SL,I,EWS,7669,97.7946794
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2025,3,HU_HU,I,GOPENH,40543,87.9466479
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2025,3,HU_HU,I,GOBCH,54352,83.7239356
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2025,3,SL,I,GOPENS,1021,99.6414906
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2025,3,SL,I,GOBCS,1339,99.5507196
+06271,Pune Institute of Computer Technology,0627124510,Computer Engineering,Un-Aided Autonomous,Pune Division,2025,3,SL,I,EWS,2273,99.2859853
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,3,SL,I,GOPENS,7989,97.7150819
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,3,SL,I,GOBCS,9056,97.4048265
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,3,SL,I,TFWS,8502,97.5585191
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,3,SL,I,EWS,15717,95.4664524
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2025,3,SL,I,GOPENS,5410,98.4160839
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2025,3,SL,I,GOBCS,5984,98.2649788
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627391110,Computer Science and Engineering (Artificial Intelligence and Machine Learning),Un-Aided Autonomous,Pune Division,2025,3,SL,I,EWS,10189,97.0928336
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2025,3,SL,I,GOPENS,4166,98.7763640
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2025,3,SL,I,TFWS,5136,98.4934988
+16006,COEP Technological University,1600619110,Civil Engineering,University Autonomous,Pune Division,2025,3,SL,I,EWS,6171,98.2044870
+06007,"Walchand College of Engineering, Sangli",0600729310,Electrical Engineering,Government-Aided Autonomous,Pune Division,2025,4,SL,I,GOPENS,6102,98.2430292
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2025,4,HU_HU,I,GOPENH,55286,83.4378744
+06207,"Dr. D. Y. Patil Unitech Society's Dr. D. Y. Patil Institute of Technology, Pimpri, Pune",0620719110,Civil Engineering,Un-Aided,Pune Division,2025,4,HU_HU,I,GOBCH,63168,80.9669596
+06273,"Bansilal Ramnath Agarawal Charitable Trust's Vishwakarma Institute of Technology, Bibwewadi, Pune",0627337210,Electronics and Telecommunication Engg,Un-Aided Autonomous,Pune Division,2025,4,SL,I,GOPENS,8380,97.6001178
