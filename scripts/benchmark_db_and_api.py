@@ -217,14 +217,17 @@ def _run_explain_benchmarks(
 
         q2_indexed = """
             SELECT c.college_name, c.college_code, b.branch_name, ac.branch_code,
+                   c.division, c.status,
                    MIN(ac.percentile) AS min_cutoff, MAX(ac.percentile) AS max_cutoff,
+                   MIN(ac.merit_rank) AS best_merit_rank, MAX(ac.merit_rank) AS closing_merit_rank,
                    COUNT(*) OVER() AS total_count
             FROM admission_cutoffs ac
             JOIN branches b ON ac.branch_code = b.branch_code
             JOIN colleges c ON b.college_code = c.college_code
             WHERE ac.admission_year IN (2025, 2024)
               AND ac.admission_stage = 'I'
-            GROUP BY c.college_name, c.college_code, b.branch_name, ac.branch_code
+            GROUP BY c.college_name, c.college_code, b.branch_name,
+                     ac.branch_code, c.division, c.status
             HAVING MIN(ac.percentile) <= 95.0000000
             ORDER BY MAX(ac.percentile) DESC, ac.branch_code ASC
             LIMIT 20 OFFSET 0

@@ -79,6 +79,7 @@ class AdmissionCutoff(Base):
             "admission_year",
             "branch_code",
             "percentile",
+            "merit_rank",
         ),
         Index(
             "ix_admission_cutoffs_stage_year_branch",
@@ -86,6 +87,7 @@ class AdmissionCutoff(Base):
             "admission_year",
             "branch_code",
             "percentile",
+            "merit_rank",
         ),
         Index(
             "ix_admission_cutoffs_trends",
