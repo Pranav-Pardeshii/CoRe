@@ -30,6 +30,7 @@ PDFs
 
 # Aiven credentials
 ca.pem
+backend/global-bundle.pem
 
 # Postman 
 .postman

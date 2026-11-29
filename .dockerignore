@@ -8,6 +8,7 @@ __pycache__/
 *.pyo
 *.pyd
 *.pem
+!backend/global-bundle.pem
 PDFs/
 csvs/
 cutoffs_flat.csv

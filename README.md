@@ -383,57 +383,72 @@ GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs four 
 
 ## Deployment & Containerization
 
-CoRe is live at **[core-frontend-six.vercel.app](https://core-frontend-six.vercel.app)**, deployed on the following free-tier stack:
+CoRe is deployed with **Vercel** for the React SPA and **AWS** for the FastAPI backend and MySQL 8.0 database:
 
 | Component | Service | Notes |
 |---|---|---|
-| Frontend SPA | **Vercel Hobby** | Root directory `frontend/`, Vite preset, `VITE_API_BASE_URL` env var |
-| Backend API | **Render Free Web Service** | Docker runtime using [`Dockerfile`](Dockerfile), `--workers 1` |
-| Database | **TiDB Cloud Starter** | MySQL-compatible, `5 GiB` free, connects via TCP TLS (`CORE_DB_SSL_CA=ca.pem`) |
-| Keep-Alive | **cron-job.org** | `GET /health/live` every 10 minutes to prevent Render's 15-minute idle sleep |
+| Frontend SPA | **Vercel Hobby** | Root directory `frontend/`, Vite preset, `VITE_API_BASE_URL` (Config) pointing to ECS Express ingress |
+| Backend API | **Amazon ECS Express Mode (Fargate)** | Managed HTTPS ingress + ALB/Gateway + auto-scaling (`ap-south-1`), Docker image from **Amazon ECR**, `--workers 1` |
+| Container Registry | **Amazon ECR** | Private `core-backend` repository built from multi-stage [`Dockerfile`](Dockerfile) |
+| Database | **Amazon RDS for MySQL 8.0** | `db.t4g.micro` Single-AZ, `20 GiB` gp3/gp2, TLS verified via `backend/global-bundle.pem` |
+| Secrets | **AWS Secrets Manager** | Stores `CORE_DB_PASS` and `CORE_SECRET_KEY`, injected at task startup via `ecsTaskExecutionRole` |
 
-### Local Docker Build
+### Local Docker Build & ECR Push
+
+The [`Dockerfile`](Dockerfile) is multi-stage (`python:3.12-slim` + `uv`), runs as a non-root user, and listens on `$PORT` (default `8080`). [`.dockerignore`](.dockerignore) excludes `*.pem` except `!backend/global-bundle.pem` so the public AWS RDS CA bundle is included at `/app/backend/global-bundle.pem`.
 
 ```powershell
+# 1. Download AWS RDS public CA bundle (gitignored)
+Invoke-WebRequest -Uri "https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem" -OutFile "backend/global-bundle.pem"
+
+# 2. Authenticate Docker to Amazon ECR, build, tag, and push
+$ACCOUNT_ID = aws sts get-caller-identity --query Account --output text
+$REGION = "ap-south-1"
+aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
 docker build -t core-backend .
+docker tag core-backend:latest "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/core-backend:latest"
+docker push "$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/core-backend:latest"
 ```
 
-### Render (Backend) Configuration
+### Amazon RDS (MySQL 8.0) Migrations & ETL
 
-The [`Dockerfile`](Dockerfile) is multi-stage, runs as a non-root user, and listens on `$PORT` (default `8080`). Key environment variables for Render:
-
-- `CORE_ENVIRONMENT=production` — enforces `CORE_SECRET_KEY` ≥ 32 chars and rejects `*` in `CORE_CORS_ORIGINS`.
-- `CORE_TRUSTED_PROXY_HOPS=1` — resolves per-client IPs from Render's proxy `X-Forwarded-For`.
-- `CORE_DB_HOST` / `CORE_DB_PORT=4000` / `CORE_DB_SSL_CA=/etc/secrets/ca.pem` — TiDB Cloud Starter TCP TLS connection.
-- Upload `ca.pem` as a **Render Secret File** (mounted at `/etc/secrets/ca.pem`).
-- Set Health Check Path to `/health/live`.
-
-### TiDB Cloud Starter (Database)
-
-TiDB Cloud Starter is MySQL-compatible and always free (no credit card, `5 GiB` row storage, `50M` Request Units/month). The ETL `ON DUPLICATE KEY UPDATE` syntax uses `VALUES(col)` for compatibility with both TiDB and MySQL 8.0.
-
-To migrate and load data into TiDB from Windows (uses `WindowsSelectorEventLoopPolicy` to work around a Windows `asyncmy` + TLS incompatibility with `ProactorEventLoop`):
+1. Create an RDS MySQL 8.0 instance (`core-mysql`, initial database `core`, port `3306`) and allow your IP temporarily in its VPC security group (`core-rds-sg`) for initial schema setup.
+2. Run Alembic migrations and load data from Windows (uses `WindowsSelectorEventLoopPolicy` to work around a Windows `asyncmy` + TLS incompatibility with `ProactorEventLoop`):
 
 ```powershell
-# 1. Set env to point at TiDB (or update backend/.env)
-$env:CORE_DB_SSL_CA = "./ca.pem"
+$env:CORE_DB_HOST = "<your-rds-endpoint>.ap-south-1.rds.amazonaws.com"
+$env:CORE_DB_PORT = "3306"
+$env:CORE_DB_NAME = "core"
+$env:CORE_DB_USER = "admin"
+$env:CORE_DB_PASS = '<your-rds-password>'
+$env:CORE_DB_SSL_CA = "backend/global-bundle.pem"
 
-# 2. Run Alembic migrations
 uv run python -c "import asyncio; asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy()); from alembic.config import main; main(['-c', 'backend/alembic.ini', 'upgrade', 'head'])"
-
-# 3. Load cutoff data (277,424 rows across 386 colleges and 2,371 branches)
-uv run python -m etl load
+uv run --group etl python -m etl load
 ```
+
+### Amazon ECS Express Mode (Backend) Configuration
+
+1. Store `CORE_DB_PASS` and `CORE_SECRET_KEY` (≥ 32 chars) as plaintext secrets in **AWS Secrets Manager**.
+2. Create an **ECS Express Mode** service from `<ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/core-backend:latest` on port `8080` with health check `/health/live`, in the same VPC as RDS.
+3. Attach `SecretsManagerReadWrite` (or `secretsmanager:GetSecretValue`) to `ecsTaskExecutionRole` so ECS can inject the two secrets.
+4. Allow port `3306` from the ECS service's security group in RDS `core-rds-sg`.
+5. Key environment variables:
+   - `CORE_ENVIRONMENT=production` — disables `/docs` & `/redoc`, enforces `CORE_SECRET_KEY` ≥ 32 chars, and rejects `*` in `CORE_CORS_ORIGINS`.
+   - `CORE_TRUSTED_PROXY_HOPS=1` — resolves client IPs behind the ECS Express ALB (`X-Forwarded-For`).
+   - `CORE_CORS_ORIGINS=["https://<your-vercel-domain>.vercel.app"]`
+   - `CORE_DB_HOST=<your-rds-endpoint>`, `CORE_DB_PORT=3306`, `CORE_DB_NAME=core`, `CORE_DB_USER=admin`, `CORE_DB_SSL_CA=/app/backend/global-bundle.pem`
+   - `CORE_DB_PASS` & `CORE_SECRET_KEY` — linked from AWS Secrets Manager ARNs.
+
+Verify live health and DB connectivity via `GET /health/ready`.
 
 ### Vercel (Frontend) Configuration
 
 - **Root Directory:** `frontend`
 - **Framework Preset:** Vite (Build Command `npm run build`, Output Directory `dist`)
-- **Environment Variable:** `VITE_API_BASE_URL=https://<your-render-url>.onrender.com` (no trailing slash)
+- **Environment Variable:** `VITE_API_BASE_URL=https://<your-ecs-express-domain>.ecs.ap-south-1.on.aws` (saved as **Config**, no trailing slash)
 
-After deploying, update `CORE_CORS_ORIGINS` on Render to `["https://<your-vercel-domain>.vercel.app"]`.
-
-> **Note:** `ca.pem` and `backend/.env` are gitignored and must be supplied manually in each deployment environment.
+> **Note:** `backend/global-bundle.pem`, `ca.pem`, and `backend/.env` are gitignored and must be supplied in each deployment environment.
 
 ---
 
