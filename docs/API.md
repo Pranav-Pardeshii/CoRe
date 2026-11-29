@@ -24,13 +24,13 @@ All endpoints match the contracts consumed by the React SPA (`frontend/src/api/c
 ## Catalog (`/catalog`)
 
 - `GET /catalog/filters` (`Cache-Control: public, max-age=3600`)
-  - `200 OK`: `{"categories": [str], "branches": [str], "divisions": [str], "years": [int], "levels": [str]}`
+  - `200 OK`: `{"categories": [str], "branches": [str], "divisions": [str], "years": [int], "levels": [str], "institute_types": [str]}`
 
 ## Recommendations (`/recommender`)
 
 - `GET /recommender/` (`Cache-Control: public, max-age=3600`)
-  - Query params: `percentile` (`0 <= x <= 100`), `category`, `branch`, `division`, `page` (`>= 1`, default `1`), `page_size` (`5 <= x <= 30`, default `10`)
-  - `200 OK`: `{"eligible_colleges": [{"college": str, "branch": str, "branch_code": str, "min_cutoff": float, "max_cutoff": float}], "count": int}`
+  - Query params: `percentile` (`Decimal` `0 <= x <= 100`), `category`, `branch`, `division`, `search` (optional `str <= 100` chars; matches college name, college code, or branch code), `institute_type` (optional, `"All"` or one of `Government`, `Autonomous`, `Un-Aided`, `Minority`, `University`; default `"All"`), `sort_by` (optional `max_cutoff_desc` | `min_cutoff_desc` | `closest_match`; default `max_cutoff_desc`), `page` (`>= 1`, default `1`), `page_size` (`5 <= x <= 30`, default `10`)
+  - `200 OK`: `{"eligible_colleges": [{"college": str, "college_code": str, "branch": str, "branch_code": str, "division": str | null, "status": str | null, "min_cutoff": float, "max_cutoff": float, "best_merit_rank": int | null, "closing_merit_rank": int | null}], "count": int}`
 
 ## Trends (`/trends`)
 
@@ -40,9 +40,9 @@ All endpoints match the contracts consumed by the React SPA (`frontend/src/api/c
 
 ## Saved Lists (`/saved-lists`)
 
-All endpoints require `Authorization: Bearer <token>`. User identity is derived from the signed JWT `sub` claim.
+All endpoints require `Authorization: Bearer <token>` and are rate-limited per authenticated user (`CORE_SAVED_LIST_RATE_LIMIT_*`). User identity is derived from the signed JWT `sub` claim.
 
 - `GET /saved-lists/` -> `200 OK`: `{"saved_list": [{"id": int, "college_code": str, "branch_code": str, "college_name": str, "branch_name": str}]}`
-- `POST /saved-lists/` -> Body `{"branch_code": str}` -> `200 OK`: `{"message": "Item saved successfully."}` (`409` on duplicate item, `400` on invalid branch or 100-item limit)
-- `PUT /saved-lists/` -> Body `{"ordered_list": [int, ...]}` -> `200 OK`: `{"message": "Bingo! list reordered successfully!"}` (`422` on duplicate IDs in payload, `400` on mismatched/non-owned IDs)
-- `DELETE /saved-lists/{id}` -> `200 OK`: `{"message": "Item deleted successfully!"}` (`404` if not found or not owned)
+- `POST /saved-lists/` -> Body `{"branch_code": str}` -> `200 OK`: `{"message": "Item saved successfully."}` (`409` `"Item is already in your saved list."`, `400` `"Invalid branch code."` or 100-item limit)
+- `PUT /saved-lists/` -> Body `{"ordered_list": [int, ...]}` -> `200 OK`: `{"message": "Saved list reordered successfully."}` (`422` on duplicate IDs in payload, `400` `"Invalid reorder payload."` on mismatched/non-owned IDs)
+- `DELETE /saved-lists/{id}` -> `200 OK`: `{"message": "Item deleted successfully!"}` (`404` `"Saved item not found."` if not found or not owned)

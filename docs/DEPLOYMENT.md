@@ -39,6 +39,7 @@ Backend configuration is validated by `Settings` in [`backend/app/core/config.py
 | `CORE_AUTH_RATE_LIMIT_MAX_REQUESTS` / `CORE_AUTH_RATE_LIMIT_WINDOW_SECONDS` | Per-IP sliding window for `/auth/*` | `20` / `60` |
 | `CORE_AUTH_LOGIN_USERNAME_MAX_ATTEMPTS` | Per-username failed-login threshold per window | `10` |
 | `CORE_PUBLIC_RATE_LIMIT_MAX_REQUESTS` / `CORE_PUBLIC_RATE_LIMIT_WINDOW_SECONDS` | Per-IP sliding window for `/ping`, `/catalog/filters`, `/recommender/`, `/trends/` | `60` / `60` |
+| `CORE_SAVED_LIST_RATE_LIMIT_MAX_REQUESTS` / `CORE_SAVED_LIST_RATE_LIMIT_WINDOW_SECONDS` | Per-user sliding window for `/saved-lists/` endpoints | `60` / `60` |
 | `CORE_RECOMMENDER_YEARS` | Explicit JSON list of admission years to query (unset = latest 2 distinct years in DB) | Optional (`None`) |
 | `VITE_API_BASE_URL` | Frontend (`frontend/.env`) backend base URL without trailing slash | `http://127.0.0.1:8000` |
 
