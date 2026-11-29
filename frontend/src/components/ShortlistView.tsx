@@ -133,35 +133,45 @@ function SortableShortlistRow({
         </button>
 
         {editingPosition ? (
-          <form
-            className="no-print mt-0.5 flex shrink-0 items-center gap-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitPositionEdit();
-            }}
-          >
-            <input
-              type="number"
-              min={1}
-              max={total}
-              autoFocus
-              aria-label="Move preference to position"
-              value={positionInput}
-              onChange={(e) => setPositionInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
+          <>
+            <form
+              className="no-print mt-0.5 flex shrink-0 items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitPositionEdit();
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
                   setEditingPosition(false);
                 }
               }}
-              className="tabular-nums h-8 w-14 rounded-[4px] border border-accent bg-surface px-1.5 text-center font-mono text-[12.5px] font-semibold text-ink"
-            />
-            <button
-              type="submit"
-              className="h-8 rounded-[4px] bg-accent px-2 text-[11.5px] font-semibold text-accent-ink hover:bg-accent-hover"
             >
-              Go
-            </button>
-          </form>
+              <input
+                type="number"
+                min={1}
+                max={total}
+                autoFocus
+                aria-label="Move preference to position"
+                value={positionInput}
+                onChange={(e) => setPositionInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setEditingPosition(false);
+                  }
+                }}
+                className="tabular-nums h-8 w-14 rounded-[4px] border border-accent bg-surface px-1.5 text-center font-mono text-[12.5px] font-semibold text-ink"
+              />
+              <button
+                type="submit"
+                className="h-8 rounded-[4px] bg-accent px-2 text-[11.5px] font-semibold text-accent-ink hover:bg-accent-hover"
+              >
+                Go
+              </button>
+            </form>
+            <span className="print-only hidden tabular-nums font-mono text-[12.5px] font-semibold">
+              #{index + 1}
+            </span>
+          </>
         ) : (
           <button
             type="button"

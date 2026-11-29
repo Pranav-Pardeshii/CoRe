@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   addSavedListItem,
+  bulkAddSavedListItems,
   deleteSavedListItem,
   fetchSavedList,
   reorderSavedList,
@@ -201,77 +202,51 @@ export function useSavedShortlist() {
 
     setIsImportingDraft(true);
     try {
-      const currentData =
-        qc.getQueryData<SavedListResponse>(queryKey) ??
-        (await qc.fetchQuery<SavedListResponse>({
-          queryKey,
-          queryFn: () => fetchSavedList(),
-        }));
-      const serverItems = currentData?.saved_list ?? [];
-      const existingCodes = new Set(
-        serverItems.map((item) => item.branch_code?.trim()).filter((c): c is string => Boolean(c)),
+      const branchCodes = draftSnapshot
+        .map((d) => d.branch_code?.trim())
+        .filter((c): c is string => Boolean(c));
+
+      if (branchCodes.length === 0) {
+        return { imported: 0, skippedDuplicates: 0, skippedLimit: 0, failed: 0 };
+      }
+
+      const result = await bulkAddSavedListItems(branchCodes);
+      const imported = result.imported;
+      const skippedDuplicates = result.skipped_duplicates;
+      const skippedLimit = result.skipped_limit;
+      // invalid_codes are treated as failed from the frontend perspective
+      const failed = result.invalid_codes;
+
+      // Refetch to get the current server state
+      const freshData = await qc.fetchQuery<SavedListResponse>({
+        queryKey,
+        queryFn: () => fetchSavedList(),
+      });
+      const serverCodes = new Set(
+        (freshData?.saved_list ?? [])
+          .map((item) => item.branch_code?.trim())
+          .filter((c): c is string => Boolean(c)),
       );
-      const existingLegacyPairs = new Set(
-        serverItems
-          .filter((item) => !item.branch_code?.trim())
-          .map((item) => makePairKey(item.college_name, item.branch_name)),
-      );
 
-      let currentCount = serverItems.length;
-      let imported = 0;
-      let skippedDuplicates = 0;
-      let skippedLimit = 0;
-      let failed = 0;
-      const handledBranchCodes: string[] = [];
-
-      for (let i = 0; i < draftSnapshot.length; i += 1) {
-        const draft = draftSnapshot[i];
-        if (!draft) {
-          continue;
-        }
-        const code = draft.branch_code.trim();
-        const pairKey = makePairKey(draft.college_name, draft.branch_name);
-
-        if (existingCodes.has(code) || existingLegacyPairs.has(pairKey)) {
-          skippedDuplicates += 1;
-          handledBranchCodes.push(code);
-          continue;
-        }
-
-        if (currentCount >= MAX_SHORTLIST_ITEMS) {
-          skippedLimit += 1;
-          continue;
-        }
-
-        try {
-          await addSavedListItem(code);
-          imported += 1;
-          currentCount += 1;
-          existingCodes.add(code);
-          handledBranchCodes.push(code);
-        } catch (err: unknown) {
-          if (err instanceof ApiClientError && err.status === 409) {
-            skippedDuplicates += 1;
-            existingCodes.add(code);
-            handledBranchCodes.push(code);
-          } else if (
-            err instanceof ApiClientError &&
-            err.status === 400 &&
-            /limit/i.test(err.message)
-          ) {
-            currentCount = MAX_SHORTLIST_ITEMS;
-            skippedLimit += 1;
-          } else if (err instanceof ApiClientError && err.isUnauthorized) {
-            failed += draftSnapshot.length - i;
-            break;
-          } else {
-            failed += 1;
-          }
+      // Remove from localStorage: items now on server OR invalid (not retryable)
+      // Keep ONLY items skipped due to cap (skippedLimit > 0 means last N items may remain)
+      const codesToRemove: string[] = [];
+      let capRemaining = skippedLimit;
+      for (const code of branchCodes) {
+        if (serverCodes.has(code)) {
+          // Successfully imported or was already there
+          codesToRemove.push(code);
+        } else if (capRemaining > 0) {
+          // This item was skipped due to cap — keep it in localStorage
+          capRemaining -= 1;
+        } else {
+          // Invalid code — remove it (not retryable)
+          codesToRemove.push(code);
         }
       }
 
-      if (handledBranchCodes.length > 0) {
-        removeLocalShortlistByBranchCodes(handledBranchCodes);
+      if (codesToRemove.length > 0) {
+        removeLocalShortlistByBranchCodes(codesToRemove);
       }
       await qc.invalidateQueries({ queryKey });
 

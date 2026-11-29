@@ -39,7 +39,7 @@ export function FilterBar({
   const [draftInstituteType, setDraftInstituteType] = useState(activeFilters.instituteType);
   const [draftSortBy, setDraftSortBy] = useState<SortByOption>(activeFilters.sortBy);
   const [percentileError, setPercentileError] = useState<string | null>(null);
-  const [mobileExpanded, setMobileExpanded] = useState(true);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -162,33 +162,6 @@ export function FilterBar({
       aria-label="Eligibility filters"
       className="no-print rounded-[6px] border border-rule-strong bg-surface"
     >
-      {/* Mobile compact summary bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-rule px-4 py-2 md:hidden">
-        <div className="min-w-0 truncate">
-          <span className="tabular-nums font-mono text-[13.5px] font-semibold text-ink">
-            {activeFilters.percentileText}
-          </span>
-          <span className="mx-1.5 text-ink-muted">·</span>
-          <span className="font-mono text-[12.5px] font-medium text-accent">
-            {activeFilters.category}
-          </span>
-          {activeFilterCount > 0 && (
-            <span className="ml-1.5 text-[12px] text-ink-secondary">
-              +{activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""}
-            </span>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setMobileExpanded((prev) => !prev)}
-          aria-expanded={mobileExpanded}
-          className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[4px] border border-rule-strong bg-recessed px-3 py-1.5 text-[12.5px] font-medium text-ink"
-        >
-          <SlidersHorizontal size={14} />
-          <span>{mobileExpanded ? "Hide filters" : "Edit filters"}</span>
-        </button>
-      </div>
-
       {catalogError && (
         <div
           role="alert"
@@ -205,11 +178,7 @@ export function FilterBar({
         </div>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        className={`${mobileExpanded ? "block" : "hidden"} p-4 md:block sm:p-5`}
-        noValidate
-      >
+      <form onSubmit={handleSubmit} className="p-4 sm:p-5" noValidate>
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12 md:items-end">
           <div className="md:col-span-3">
             <label
@@ -245,103 +214,124 @@ export function FilterBar({
             />
           </div>
 
-          <div className="md:col-span-3">
-            <SearchableSelect
-              label="Engineering Branch"
-              value={draftBranch}
-              options={branchOptions}
-              onChange={setDraftBranch}
-              searchPlaceholder="Filter branches…"
-              disabled={catalogLoading && !catalog}
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <SearchableSelect
-              label="Division"
-              value={draftDivision}
-              options={divisionOptions}
-              onChange={setDraftDivision}
-              searchPlaceholder="Filter division…"
-              disabled={catalogLoading && !catalog}
-            />
-          </div>
-
-          {/* Second filter row: College/Code Search, Institute Type, Sort Order */}
-          <div className="md:col-span-5">
-            <label
-              htmlFor="college-search-input"
-              className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+          {/* Collapsible toggle for secondary filters on mobile */}
+          <div className="md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileExpanded((prev) => !prev)}
+              aria-expanded={mobileExpanded}
+              className="flex min-h-[40px] items-center gap-1.5 rounded-[4px] border border-rule-strong bg-recessed px-3 py-1.5 text-[12.5px] font-medium text-ink hover:bg-hover"
             >
-              College or Choice Code
-            </label>
-            <div className="relative flex items-center">
-              <Search size={15} className="pointer-events-none absolute left-3 text-ink-muted" />
-              <input
-                id="college-search-input"
-                type="text"
-                maxLength={100}
-                value={draftSearch}
-                onChange={(e) => setDraftSearch(e.target.value)}
-                placeholder="Search COEP, VJTI, PICT, or DTE code…"
-                className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface py-2 pr-9 pl-9 text-[14px] text-ink placeholder:text-ink-muted"
+              <SlidersHorizontal size={14} />
+              <span>{mobileExpanded ? "Fewer filters" : "More filters"}</span>
+              {activeFilterCount > 0 && !mobileExpanded && (
+                <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold text-accent-ink">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* 5 secondary filters: hidden on mobile unless expanded, always visible on md+ */}
+          <div className={`${mobileExpanded ? "contents" : "hidden"} md:contents`}>
+            <div className="md:col-span-3">
+              <SearchableSelect
+                label="Engineering Branch"
+                value={draftBranch}
+                options={branchOptions}
+                onChange={setDraftBranch}
+                searchPlaceholder="Filter branches…"
+                disabled={catalogLoading && !catalog}
               />
-              {draftSearch && (
-                <button
-                  type="button"
-                  aria-label="Clear college search"
-                  onClick={() => setDraftSearch("")}
-                  className="absolute right-2 rounded p-1 text-ink-muted hover:text-ink"
-                >
-                  <X size={15} />
-                </button>
-              )}
             </div>
-          </div>
 
-          <div className="md:col-span-3">
-            <label
-              htmlFor="institute-type-select"
-              className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
-            >
-              Institute Type
-            </label>
-            <select
-              id="institute-type-select"
-              value={draftInstituteType}
-              onChange={(e) => setDraftInstituteType(e.target.value)}
-              disabled={catalogLoading && !catalog}
-              className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-[14px] font-medium text-ink disabled:opacity-60"
-            >
-              {instituteTypeOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt === "All" ? "All Institutes" : opt}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div className="md:col-span-2">
+              <SearchableSelect
+                label="Division"
+                value={draftDivision}
+                options={divisionOptions}
+                onChange={setDraftDivision}
+                searchPlaceholder="Filter division…"
+                disabled={catalogLoading && !catalog}
+              />
+            </div>
 
-          <div className="md:col-span-4">
-            <label
-              htmlFor="sort-by-select"
-              className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
-            >
-              Sort Results
-            </label>
-            <select
-              id="sort-by-select"
-              value={draftSortBy}
-              onChange={(e) => setDraftSortBy(e.target.value as SortByOption)}
-              className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-[14px] font-medium text-ink"
-            >
-              {(Object.entries(SORT_LABELS) as Array<[SortByOption, string]>).map(
-                ([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
+            {/* Second filter row: College/Code Search, Institute Type, Sort Order */}
+            <div className="md:col-span-5">
+              <label
+                htmlFor="college-search-input"
+                className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+              >
+                College or Choice Code
+              </label>
+              <div className="relative flex items-center">
+                <Search size={15} className="pointer-events-none absolute left-3 text-ink-muted" />
+                <input
+                  id="college-search-input"
+                  type="text"
+                  maxLength={100}
+                  value={draftSearch}
+                  onChange={(e) => setDraftSearch(e.target.value)}
+                  placeholder="Search COEP, VJTI, PICT, or DTE code…"
+                  className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface py-2 pr-9 pl-9 text-[14px] text-ink placeholder:text-ink-muted"
+                />
+                {draftSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear college search"
+                    onClick={() => setDraftSearch("")}
+                    className="absolute right-2 rounded p-1 text-ink-muted hover:text-ink"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="md:col-span-3">
+              <label
+                htmlFor="institute-type-select"
+                className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+              >
+                Institute Type
+              </label>
+              <select
+                id="institute-type-select"
+                value={draftInstituteType}
+                onChange={(e) => setDraftInstituteType(e.target.value)}
+                disabled={catalogLoading && !catalog}
+                className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-[14px] font-medium text-ink disabled:opacity-60"
+              >
+                {instituteTypeOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt === "All" ? "All Institutes" : opt}
                   </option>
-                ),
-              )}
-            </select>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-4">
+              <label
+                htmlFor="sort-by-select"
+                className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+              >
+                Sort Results
+              </label>
+              <select
+                id="sort-by-select"
+                value={draftSortBy}
+                onChange={(e) => setDraftSortBy(e.target.value as SortByOption)}
+                className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-[14px] font-medium text-ink"
+              >
+                {(Object.entries(SORT_LABELS) as Array<[SortByOption, string]>).map(
+                  ([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
           </div>
         </div>
 

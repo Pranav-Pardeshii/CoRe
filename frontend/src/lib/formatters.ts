@@ -118,3 +118,13 @@ export function buildShortlistPlainText(items: readonly SavedListItem[]): string
     })
     .join("\n");
 }
+
+/**
+ * Strip trailing Maharashtra " Home University :..." suffix from institute status strings.
+ * Returns null for null/undefined/empty inputs.
+ */
+export function formatInstituteStatus(status: string | null | undefined): string | null {
+  if (!status) return null;
+  const trimmed = status.replace(/\s+Home University\s*:.*$/i, "").trim();
+  return trimmed || null;
+}

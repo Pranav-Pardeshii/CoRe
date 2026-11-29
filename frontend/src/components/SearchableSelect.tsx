@@ -51,14 +51,23 @@ export function SearchableSelect({
     });
   }, [options, query]);
 
+  function handleToggleOpen() {
+    if (disabled) return;
+    setOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        const selectedIdx = options.findIndex((opt) => opt.value === value);
+        setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
+      }
+      return next;
+    });
+  }
+
   useEffect(() => {
     if (!open) {
       setQuery("");
       return;
     }
-
-    const selectedIdx = filteredOptions.findIndex((opt) => opt.value === value);
-    setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
 
     const timer = setTimeout(() => {
       searchInputRef.current?.focus();
@@ -83,10 +92,10 @@ export function SearchableSelect({
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
+    optionRefs.current.length = filteredOptions.length;
     if (!open || filteredOptions.length === 0) return;
     const clamped = Math.min(Math.max(activeIndex, 0), filteredOptions.length - 1);
     const activeEl = optionRefs.current[clamped];
@@ -156,7 +165,15 @@ export function SearchableSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={handleToggleOpen}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            const selectedIdx = options.findIndex((opt) => opt.value === value);
+            setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
+            setOpen(true);
+          }
+        }}
         className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-left text-[14px] text-ink transition-colors hover:bg-hover disabled:opacity-60"
       >
         <span className="flex min-w-0 items-center gap-2">

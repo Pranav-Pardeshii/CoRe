@@ -25,11 +25,12 @@ export function App() {
   const { isAuthenticated, sessionBanner, dismissBanner } = useAuth();
   const catalogQuery = useCatalogFilters();
 
-  const initialParsed = parseFiltersFromSearch(
-    typeof window !== "undefined" ? window.location.search : "",
+  const [activeView, setActiveView] = useState<AppView>(
+    () => parseFiltersFromSearch(typeof window !== "undefined" ? window.location.search : "").view,
   );
-  const [activeView, setActiveView] = useState<AppView>(initialParsed.view);
-  const [filters, setFilters] = useState<ExplorerFilters>(initialParsed.filters);
+  const [filters, setFilters] = useState<ExplorerFilters>(
+    () => parseFiltersFromSearch(typeof window !== "undefined" ? window.location.search : "").filters,
+  );
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [trendsCollege, setTrendsCollege] = useState<EligibleCollege | null>(null);
   const [comparedColleges, setComparedColleges] = useState<EligibleCollege[]>([]);
@@ -39,6 +40,27 @@ export function App() {
   );
   const [savingBranchCode, setSavingBranchCode] = useState<string | null>(null);
   const hasSyncedCatalogDefault = useRef(false);
+  const prevCategoryRef = useRef(filters.category);
+  const prevViewRef = useRef(activeView);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Clear compared colleges and close compare drawer whenever filters.category changes
+  useEffect(() => {
+    if (prevCategoryRef.current !== filters.category) {
+      prevCategoryRef.current = filters.category;
+      setComparedColleges([]);
+      setCompareDrawerOpen(false);
+    }
+  }, [filters.category]);
+
+  // Clean up toast timer on unmount
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sync default category to GOPENS (if available) when no category was explicitly in URL.
   useEffect(() => {
@@ -56,10 +78,16 @@ export function App() {
   }, [catalogQuery.data]);
 
   // Keep URL query parameters synchronized with active filters & view.
+  // Use pushState when switching activeView and replaceState for in-view filter changes.
   useEffect(() => {
     const nextSearch = serializeFiltersToSearch(filters, activeView);
     if (window.location.search !== nextSearch) {
-      window.history.replaceState(null, "", `${window.location.pathname}${nextSearch}`);
+      if (prevViewRef.current !== activeView) {
+        prevViewRef.current = activeView;
+        window.history.pushState(null, "", `${window.location.pathname}${nextSearch}`);
+      } else {
+        window.history.replaceState(null, "", `${window.location.pathname}${nextSearch}`);
+      }
     }
   }, [filters, activeView]);
 
@@ -70,6 +98,7 @@ export function App() {
         window.location.search,
         catalogQuery.data?.categories,
       );
+      prevViewRef.current = parsed.view;
       setActiveView(parsed.view);
       setFilters(parsed.filters);
     }
@@ -117,9 +146,13 @@ export function App() {
   );
 
   function showToast(text: string, tone: "ok" | "error") {
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastMessage({ text, tone });
-    setTimeout(() => {
-      setToastMessage((current) => (current?.text === text ? null : current));
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
     }, 3500);
   }
 
@@ -314,7 +347,7 @@ export function App() {
         <div
           role="region"
           aria-label="Comparison tray"
-          className="no-print fixed right-0 bottom-0 left-0 z-30 border-t border-rule-strong bg-surface/95 backdrop-blur-xs"
+          className="no-print fixed right-0 bottom-0 left-0 z-30 border-t border-rule-strong bg-surface shadow-[0_-4px_16px_oklch(0.2_0.02_260/0.08)]"
         >
           <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
             <div className="flex min-w-0 flex-wrap items-center gap-2">

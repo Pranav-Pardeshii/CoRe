@@ -10,7 +10,12 @@ import {
 import { useRef } from "react";
 import type { EligibleCollege, SavedListItem } from "../api/types";
 import { decodeCategory } from "../lib/categoryLabels";
-import { assessCutoffMargin, formatPercentile, type MarginStatus } from "../lib/formatters";
+import {
+  assessCutoffMargin,
+  formatInstituteStatus,
+  formatPercentile,
+  type MarginStatus,
+} from "../lib/formatters";
 import { ALLOWED_PAGE_SIZES, type ExplorerFilters } from "../lib/urlFilters";
 
 export const MAX_COMPARE_COLLEGES = 3;
@@ -55,13 +60,6 @@ function formatMeritRankRange(
     return `Rank #${bestRank.toLocaleString("en-IN")}`;
   }
   return `Rank #${bestRank.toLocaleString("en-IN")} – #${closingRank.toLocaleString("en-IN")}`;
-}
-
-function shortenStatusLabel(status: string | null | undefined): string | null {
-  if (!status) return null;
-  const idx = status.indexOf(" Home University :");
-  const base = idx > 0 ? status.slice(0, idx).trim() : status.trim();
-  return base || null;
 }
 
 function SkeletonRows() {
@@ -225,7 +223,7 @@ export function CollegeResults({
                     const isBusy = savingBranchCode === item.branch_code;
                     const isCompared = comparedBranchCodes.has(item.branch_code);
                     const disableCompare = !isCompared && compareFull;
-                    const shortStatus = shortenStatusLabel(item.status);
+                    const shortStatus = formatInstituteStatus(item.status);
                     const meritRankText = formatMeritRankRange(
                       item.best_merit_rank,
                       item.closing_merit_rank,
@@ -344,7 +342,7 @@ export function CollegeResults({
                 const isBusy = savingBranchCode === item.branch_code;
                 const isCompared = comparedBranchCodes.has(item.branch_code);
                 const disableCompare = !isCompared && compareFull;
-                const shortStatus = shortenStatusLabel(item.status);
+                const shortStatus = formatInstituteStatus(item.status);
                 const meritRankText = formatMeritRankRange(
                   item.best_merit_rank,
                   item.closing_merit_rank,

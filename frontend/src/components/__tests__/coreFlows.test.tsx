@@ -160,6 +160,36 @@ describe("Trends level grouping & Y-axis clamping", () => {
     fireEvent.click(screen.getByRole("tab", { name: /HU_HU/i }));
     expect(screen.getByText("99.1234567")).toBeInTheDocument();
   });
+
+  it("applies safe alignment classes for Round 1 (left-edge) and high-Y tooltips in CutoffLineChart", () => {
+    render(
+      <CutoffLineChart
+        rounds={[1, 2, 3]}
+        series={[
+          {
+            id: "0600624510",
+            label: "COEP Technological University",
+            color: "oklch(0.390 0.115 262)",
+            marker: "circle",
+            points: { 1: 99.8, 2: 99.0, 3: 98.5 },
+          },
+        ]}
+        yDomain={[95, 100]}
+        ariaLabel="Cutoff test chart"
+      />,
+    );
+
+    const r1Button = screen.getByRole("button", { name: /Round 1/i });
+    fireEvent.mouseEnter(r1Button);
+
+    const tooltip = screen.getByRole("status");
+    expect(tooltip).toBeInTheDocument();
+    // Round 1 is left-edge (x < 35% VIEW_WIDTH) -> translate-x-0
+    expect(tooltip.className).toContain("translate-x-0");
+    // 99.8 is near top (y < 35% VIEW_HEIGHT) -> translate-y-2
+    expect(tooltip.className).toContain("translate-y-2");
+    expect(tooltip.className).toContain("max-w-[260px]");
+  });
 });
 
 describe("Shortlist guest mode, authenticated draft import & CSV export", () => {
@@ -350,7 +380,7 @@ describe("Shortlist guest mode, authenticated draft import & CSV export", () => 
         branch_name: "Computer Engineering",
       },
     ];
-    const postedBranchCodes: string[] = [];
+    const bulkRequests: Array<{ branch_codes: string[] }> = [];
 
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -378,29 +408,34 @@ describe("Shortlist guest mode, authenticated draft import & CSV export", () => 
           }),
         );
       }
-      if (url.includes("/saved-lists/") && method === "GET") {
-        return Promise.resolve(
-          new Response(JSON.stringify({ saved_list: savedList }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
-        );
-      }
-      if (url.includes("/saved-lists/") && method === "POST") {
-        const body = JSON.parse(String(init?.body ?? "{}")) as { branch_code: string };
-        postedBranchCodes.push(body.branch_code);
+      if (url.includes("/saved-lists/bulk") && method === "POST") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { branch_codes: string[] };
+        bulkRequests.push(body);
         savedList = [
           ...savedList,
           {
             id: 2,
-            college_code: body.branch_code.slice(0, 5),
-            branch_code: body.branch_code,
+            college_code: "03012",
+            branch_code: "0301224610",
             college_name: "VJTI Mumbai",
             branch_name: "Information Technology",
           },
         ];
         return Promise.resolve(
-          new Response(JSON.stringify({ message: "Item saved successfully." }), {
+          new Response(
+            JSON.stringify({
+              imported: 1,
+              skipped_duplicates: 1,
+              skipped_limit: 0,
+              invalid_codes: 0,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/saved-lists/") && method === "GET") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ saved_list: savedList }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
@@ -430,7 +465,8 @@ describe("Shortlist guest mode, authenticated draft import & CSV export", () => 
         screen.getByText(/Added 1 choice to your account · 1 already saved\./i),
       ).toBeInTheDocument();
     });
-    expect(postedBranchCodes).toEqual(["0301224610"]);
+    expect(bulkRequests).toHaveLength(1);
+    expect(bulkRequests[0]?.branch_codes).toEqual(["0600624510", "0301224610"]);
     expect(getLocalShortlist()).toEqual([]);
   });
 

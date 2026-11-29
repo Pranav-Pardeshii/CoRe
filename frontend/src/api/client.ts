@@ -10,6 +10,7 @@ import type {
   RecommenderParams,
   RecommenderResponse,
   RegisterResponse,
+  SavedListBulkCreateResponse,
   SavedListMessageResponse,
   SavedListResponse,
   TokenResponse,
@@ -302,5 +303,18 @@ export function reorderSavedList(
     token,
     requireAuth: true,
     context: "saved-list-reorder",
+  });
+}
+
+export function bulkAddSavedListItems(
+  branchCodes: string[],
+  token?: string,
+): Promise<SavedListBulkCreateResponse> {
+  return requestApi<SavedListBulkCreateResponse>("/saved-lists/bulk", {
+    method: "POST",
+    jsonBody: { branch_codes: branchCodes },
+    token,
+    requireAuth: true,
+    context: "saved-list-add",
   });
 }

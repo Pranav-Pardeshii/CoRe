@@ -4,7 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchTrends } from "../api/client";
 import type { EligibleCollege, SavedListItem } from "../api/types";
 import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
-import { assessCutoffMargin, formatPercentile, type MarginStatus } from "../lib/formatters";
+import {
+  assessCutoffMargin,
+  formatInstituteStatus,
+  formatPercentile,
+  type MarginStatus,
+} from "../lib/formatters";
 import { CutoffLineChart, type CutoffSeries, type SeriesMarker } from "./CutoffLineChart";
 
 interface CompareDrawerProps {
@@ -81,6 +86,11 @@ export function CompareDrawer({
     })),
   });
 
+  const trendDepKey =
+    trendQueries.map((q) => q.dataUpdatedAt).join(",") +
+    "|" +
+    colleges.map((c) => c.branch_code).join(",");
+
   const { availableYears, availableLevels } = useMemo(() => {
     const yearSet = new Set<number>();
     const levelSet = new Set<string>();
@@ -97,7 +107,8 @@ export function CompareDrawer({
       return a.localeCompare(b);
     });
     return { availableYears: years, availableLevels: levels };
-  }, [trendQueries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trendDepKey]);
 
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedLevel, setSelectedLevel] = useState<string>("");
@@ -290,14 +301,38 @@ export function CompareDrawer({
                 Admission Year or Seat Level above.
               </p>
             ) : (
-              <CutoffLineChart
-                rounds={rounds}
-                series={series}
-                yDomain={yDomain}
-                referenceValue={submittedPercentile}
-                referenceLabel="Your %ile"
-                ariaLabel="Side-by-side CAP round cutoff comparison chart"
-              />
+              <>
+                <CutoffLineChart
+                  rounds={rounds}
+                  series={series}
+                  yDomain={yDomain}
+                  referenceValue={submittedPercentile}
+                  referenceLabel="Your %ile"
+                  ariaLabel="Side-by-side CAP round cutoff comparison chart"
+                />
+                {(() => {
+                  const noDataColleges = colleges.filter((_, idx) => {
+                    const rawPoints = trendQueries[idx]?.data?.trends ?? [];
+                    return !rawPoints.some(
+                      (pt) =>
+                        (activeYear === null || pt.year === activeYear) &&
+                        (!activeLevel || pt.level === activeLevel),
+                    );
+                  });
+                  if (noDataColleges.length === 0) return null;
+                  return (
+                    <p className="mt-2 text-[12px] text-ink-secondary">
+                      No past round records for{" "}
+                      <span className="font-semibold text-ink">
+                        {noDataColleges.map((c) => shortenCollegeTitle(c.college)).join(", ")}
+                      </span>{" "}
+                      under <span className="font-medium text-ink">{activeLevel || "this level"}</span> in{" "}
+                      <span className="font-medium text-ink">{activeYear ?? "this year"}</span> — try
+                      switching Seat Level or Admission Year.
+                    </p>
+                  );
+                })()}
+              </>
             )}
           </div>
 
@@ -365,7 +400,7 @@ export function CompareDrawer({
                   </th>
                   {colleges.map((c) => (
                     <td key={c.branch_code} className="px-3 py-2.5 text-ink-secondary">
-                      {c.status ?? "—"}
+                      {formatInstituteStatus(c.status) ?? "—"}
                     </td>
                   ))}
                 </tr>

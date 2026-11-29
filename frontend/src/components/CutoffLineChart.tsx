@@ -355,31 +355,44 @@ export function CutoffLineChart({
         </svg>
 
         {/* Non-clipped accessible tooltip */}
-        {activePoint && (
-          <div
-            role="status"
-            style={{
-              left: `${(activePoint.x / VIEW_WIDTH) * 100}%`,
-              top: `${Math.max(6, ((activePoint.y - 12) / VIEW_HEIGHT) * 100)}%`,
-            }}
-            className={`pointer-events-none absolute z-20 -translate-y-full rounded-[4px] border border-rule-strong bg-surface px-2.5 py-1.5 text-[12px] shadow-md whitespace-nowrap ${
-              activePoint.x > VIEW_WIDTH * 0.65 ? "-translate-x-full" : "-translate-x-1/2"
-            }`}
-          >
-            <div className="flex items-center gap-1.5 font-medium text-ink">
-              <span
-                className="inline-block h-2 w-2 rounded-full"
-                style={{ backgroundColor: activePoint.color }}
-              />
-              <span>
-                {activePoint.seriesLabel} · R{activePoint.round}
-              </span>
+        {activePoint && (() => {
+          const isHighY = activePoint.y < VIEW_HEIGHT * 0.35;
+          const leftPct = (activePoint.x / VIEW_WIDTH) * 100;
+          const topPct = isHighY
+            ? Math.min(94, ((activePoint.y + 12) / VIEW_HEIGHT) * 100)
+            : Math.max(6, ((activePoint.y - 12) / VIEW_HEIGHT) * 100);
+          const xAlignClass =
+            activePoint.x < VIEW_WIDTH * 0.35
+              ? "translate-x-0"
+              : activePoint.x > VIEW_WIDTH * 0.65
+                ? "-translate-x-full"
+                : "-translate-x-1/2";
+          const yAlignClass = isHighY ? "translate-y-2" : "-translate-y-full";
+
+          return (
+            <div
+              role="status"
+              style={{
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+              }}
+              className={`pointer-events-none absolute z-20 max-w-[260px] rounded-[4px] border border-rule-strong bg-surface px-2.5 py-1.5 text-[12px] shadow-md ${xAlignClass} ${yAlignClass}`}
+            >
+              <div className="flex items-center gap-1.5 font-medium text-ink">
+                <span
+                  className="inline-block h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: activePoint.color }}
+                />
+                <span className="truncate">
+                  {activePoint.seriesLabel} · R{activePoint.round}
+                </span>
+              </div>
+              <div className="tabular-nums mt-0.5 font-mono text-[12.5px] font-semibold text-ink">
+                {formatPercentile(activePoint.value)}
+              </div>
             </div>
-            <div className="tabular-nums mt-0.5 font-mono text-[12.5px] font-semibold text-ink">
-              {formatPercentile(activePoint.value)}
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Legend */}

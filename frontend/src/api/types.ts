@@ -76,3 +76,10 @@ export interface SavedListResponse {
 export interface SavedListMessageResponse {
   message: string;
 }
+
+export interface SavedListBulkCreateResponse {
+  imported: number;
+  skipped_duplicates: number;
+  skipped_limit: number;
+  invalid_codes: number;
+}
