@@ -25,10 +25,17 @@ const YEAR_SERIES_COLORS = [
   "oklch(0.520 0.110 42)", // Burnt Sienna
   "oklch(0.410 0.095 178)", // Spruce Teal
   "oklch(0.500 0.115 74)", // Warm Ochre
+  "oklch(0.450 0.105 315)", // Muted Plum
 ];
 
-const YEAR_SERIES_MARKERS: SeriesMarker[] = ["circle", "square", "diamond", "circle"];
-const YEAR_SERIES_DASHES: Array<string | undefined> = [undefined, "5 4", undefined, "2 3"];
+const YEAR_SERIES_MARKERS: SeriesMarker[] = ["circle", "square", "diamond", "circle", "square"];
+const YEAR_SERIES_DASHES: Array<string | undefined> = [
+  undefined,
+  "5 4",
+  undefined,
+  "2 3",
+  "8 3 2 3",
+];
 
 export function groupTrendsByLevel(trends: readonly TrendPoint[]): {
   levels: string[];

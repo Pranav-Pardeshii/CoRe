@@ -23,6 +23,12 @@ describe("decodeCategory", () => {
     expect(decodeCategory("TFWS").displayText).toBe("Tuition Fee Waiver Scheme (TFWS)");
     expect(decodeCategory("EWS").displayText).toBe("Economically Weaker Section (EWS)");
     expect(decodeCategory("ORPHAN").displayText).toBe("Orphan Quota (ORPHAN)");
+    expect(decodeCategory("ORPHANI").displayText).toBe(
+      "Orphan Quota (Institutional) (ORPHANI)",
+    );
+    expect(decodeCategory("ORPHANN").displayText).toBe(
+      "Orphan Quota (Non-Institutional) (ORPHANN)",
+    );
     expect(decodeCategory("MI").displayText).toBe("Minority Quota (MI)");
     expect(decodeCategory("AI").displayText).toBe("All India Quota (AI)");
   });

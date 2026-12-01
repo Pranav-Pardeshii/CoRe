@@ -31,6 +31,8 @@ const STANDALONE: Readonly<Record<string, string>> = {
   EWS: "Economically Weaker Section",
   EWSS: "Economically Weaker Section (State Level)",
   ORPHAN: "Orphan Quota",
+  ORPHANI: "Orphan Quota (Institutional)",
+  ORPHANN: "Orphan Quota (Non-Institutional)",
   ORPHANS: "Orphan Quota (State Level)",
   MI: "Minority Quota",
   AI: "All India Quota",
