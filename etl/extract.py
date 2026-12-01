@@ -36,7 +36,15 @@ SKIP_LINES: tuple[str, ...] = (
     "Degree Courses In",
 )
 
-STANDALONE_CATEGORIES: frozenset[str] = frozenset({"TFWS", "EWS", "ORPHAN", "MI", "ALL"})
+IGNORED_LEVEL_SECTIONS: tuple[str, ...] = (
+    "Maharashtra State Seats Allotted to All India Candidature Candidates",
+    "Minority Seats Allotted to Maharashtra State Candidature Candidates",
+    "All India Seats Allotted to All India Candidature Candidates",
+)
+
+STANDALONE_CATEGORIES: frozenset[str] = frozenset(
+    {"TFWS", "EWS", "ORPHAN", "ORPHANI", "ORPHANN", "MI", "ALL"}
+)
 STRUCTURED_CATEGORY_RE = re.compile(
     r"^(PWDR|DEFR|PWD|DEF|G|L)(SEBC|OPEN|OBC|SC|ST|VJ|NT1|NT2|NT3)(S|H|O)$"
 )
@@ -258,6 +266,10 @@ def _matches_level(line: str) -> str | None:
     return None
 
 
+def _matches_ignored_level_section(line: str) -> bool:
+    return any(section in line for section in IGNORED_LEVEL_SECTIONS)
+
+
 def parse_pages(pages: list[list[str]], year: int, round_num: int) -> list[dict[str, object]]:
     """Parse extracted ``pdftotext`` pages into raw cutoff row dicts."""
     rows: list[dict[str, object]] = []
@@ -288,6 +300,7 @@ def parse_pages(pages: list[list[str]], year: int, round_num: int) -> list[dict[
             branch_match = BRANCH_RE.match(stripped)
             status_match = STATUS_RE.match(stripped)
             level_match = _matches_level(line)
+            ignored_level_match = _matches_ignored_level_section(line)
             is_header = bool(HEADER_RE.match(line))
             stage_match = STAGE_RE.match(line)
 
@@ -297,6 +310,7 @@ def parse_pages(pages: list[list[str]], year: int, round_num: int) -> list[dict[
                     or branch_match
                     or status_match
                     or level_match
+                    or ignored_level_match
                     or is_header
                     or stage_match
                 ):
@@ -339,9 +353,21 @@ def parse_pages(pages: list[list[str]], year: int, round_num: int) -> list[dict[
                 p_ranks = {}
                 continue
 
+            if ignored_level_match:
+                level = ""
+                state = "waiting_header"
+                categories = []
+                p_stage = ""
+                p_ranks = {}
+                continue
+
             if is_header:
-                categories = parse_header_line(line)
-                state = "have_header"
+                if level:
+                    categories = parse_header_line(line)
+                    state = "have_header"
+                else:
+                    categories = []
+                    state = "waiting_header"
                 p_stage = ""
                 p_ranks = {}
                 continue

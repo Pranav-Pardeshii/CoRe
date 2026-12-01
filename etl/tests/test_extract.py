@@ -263,3 +263,35 @@ def test_resolve_pdftotext_cmd_rejects_xpdf_only_and_missing(
     )
     with pytest.raises(RuntimeError, match="non-Poppler pdftotext"):
         resolve_pdftotext_cmd()
+
+
+def test_parse_pages_supports_2026_orphan_codes_and_skips_all_india_sections() -> None:
+    """2026 ORPHANI/ORPHANN codes parse cleanly while All-India sections are skipped."""
+    page_lines = [
+        "06271 - Pune Institute of Computer Technology",
+        "0627124510 - Computer Engineering",
+        "Status: Un-Aided",
+        "State Level",
+        "Stage    GOPENS    ORPHANI    ORPHANN    TFWS",
+        "I        1000      80210      90210      1200",
+        "         (99.50)   (85.10)    (84.20)    (99.30)",
+        "Maharashtra State Seats Allotted to All India Candidature Candidates",
+        "Stage    TFWS",
+        "I        230496",
+        "         (72.6700000)",
+        "05365 - Ahinsa Institute of Technology",
+        "0536584410 - Electronics and Computer Engineering",
+        "Status: Un-Aided",
+        "Maharashtra State Seats Allotted to All India Candidature Candidates",
+        "Stage    TFWS",
+        "I        229993",
+        "         (76.8200000)",
+    ]
+
+    rows = parse_pages([page_lines], year=2026, round_num=4)
+    assert [(r["branch_code"], r["level"], r["category"], r["rank"]) for r in rows] == [
+        ("0627124510", "SL", "GOPENS", "1000"),
+        ("0627124510", "SL", "ORPHANI", "80210"),
+        ("0627124510", "SL", "ORPHANN", "90210"),
+        ("0627124510", "SL", "TFWS", "1200"),
+    ]

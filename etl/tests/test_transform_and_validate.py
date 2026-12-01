@@ -93,6 +93,14 @@ def test_validator_rejects_invalid_fields(field: str, value: str) -> None:
     assert len(report.failures) >= 1
 
 
+@pytest.mark.parametrize("category", ["ORPHAN", "ORPHANI", "ORPHANN"])
+def test_validator_accepts_orphan_category_variants(category: str) -> None:
+    """validate_rows accepts ORPHAN (2022-2025) and ORPHANI/ORPHANN (2026+)."""
+    row = _sample_row(year="2026", category=category)
+    report = validate_rows([row])
+    assert report.is_valid
+
+
 def test_validator_rejects_duplicate_composite_keys(tmp_path: Path) -> None:
     """validate_csv aborts with ValidationError when duplicate composite keys exist."""
     csv_path = tmp_path / "dupes.csv"
