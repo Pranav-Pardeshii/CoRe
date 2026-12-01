@@ -688,5 +688,9 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     expect(screen.getByRole("option", { name: "All Branches" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Aeronautical Engineering" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Computer Engineering" })).toBeInTheDocument();
+
+    expect(screen.getByRole("option", { name: "Highest Max Cutoff" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Highest Min Cutoff" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Closest to My Score" })).toBeInTheDocument();
   });
 });

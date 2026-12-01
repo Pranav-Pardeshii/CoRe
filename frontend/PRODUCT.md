@@ -40,7 +40,7 @@ CoRe turns official historical Stage I CAP cutoff records into a calm, fast, tru
   - **Maharashtra Division (optional):** Defaults to `All`; lists divisions from `/catalog/filters` (`Amravati Division`, `Aurangabad Division`, `Mumbai Division`, `Nagpur Division`, `Nashik Division`, `Pune Division`).
   - **Institute Type (optional):** Non-exclusive attribute filter (`All`, `Government`, `Autonomous`, `University`, `Minority`, `Un-Aided`) covering 100% of catalog colleges.
   - **College or Choice Code Search (optional):** Filters matching college names or 10-digit DTE choice codes directly on the backend.
-  - **Sort Order:** Supports Highest Peak Cutoff (max_cutoff_desc), Highest Floor Cutoff (min_cutoff_desc), and Closest to My Score (closest_match).
+  - **Sort Order:** Supports Highest Max Cutoff (max_cutoff_desc), Highest Min Cutoff (min_cutoff_desc), and Closest to My Score (closest_match).
 - **Execution:** `GET /recommender/` with `page` (`>= 1`) and `page_size` (`5`–`30`, user-selectable `10 / 20 / 30`).
 - **Output & Ranking:**
   - Displays total matching choices (`count`) ordered by the selected sort mode.

@@ -18,8 +18,8 @@ interface FilterBarProps {
 const PRIORITY_CATEGORIES = ["GOPENS", "GOPENH", "GOBCS", "GOBCH", "LOPENS", "LOPENH", "TFWS", "EWS"];
 
 const SORT_LABELS: Record<SortByOption, string> = {
-  max_cutoff_desc: "Highest Peak Cutoff",
-  min_cutoff_desc: "Highest Floor Cutoff",
+  max_cutoff_desc: "Highest Max Cutoff",
+  min_cutoff_desc: "Highest Min Cutoff",
   closest_match: "Closest to My Score",
 };
 
