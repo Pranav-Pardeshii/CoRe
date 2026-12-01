@@ -660,4 +660,33 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
 
     expect(onChange).toHaveBeenCalledWith("TFWS");
   });
+
+  it("omits 5G from the Engineering Branch dropdown and normalizes branch=5G URLs to All", () => {
+    const parsed = parseFiltersFromSearch("?percentile=95.0000000&category=GOPENS&branch=5G");
+    expect(parsed.filters.branch).toBe("All");
+
+    render(
+      <FilterBar
+        catalog={{
+          categories: ["GOPENS"],
+          branches: ["5G", "Aeronautical Engineering", "Computer Engineering"],
+          divisions: ["Pune Division"],
+          years: [2024, 2025],
+          levels: ["SL"],
+          institute_types: ["Government"],
+        }}
+        catalogLoading={false}
+        catalogError={null}
+        onRetryCatalog={vi.fn()}
+        activeFilters={parsed.filters}
+        onApplyFilters={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Engineering Branch/i }));
+    expect(screen.queryByRole("option", { name: "5G" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "All Branches" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Aeronautical Engineering" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Computer Engineering" })).toBeInTheDocument();
+  });
 });

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CatalogFiltersResponse, SortByOption } from "../api/types";
 import { decodeCategory } from "../lib/categoryLabels";
 import { parsePercentileInput, sanitizePercentileInput } from "../lib/formatters";
-import type { ExplorerFilters } from "../lib/urlFilters";
+import { type ExplorerFilters, isHiddenBranch } from "../lib/urlFilters";
 import { SearchableSelect, type SelectOption } from "./SearchableSelect";
 
 interface FilterBarProps {
@@ -98,7 +98,9 @@ export function FilterBar({
     const raw = catalog?.branches ?? [];
     return [
       { value: "All", label: "All Branches" },
-      ...raw.filter((b) => b !== "All").map((b) => ({ value: b, label: b })),
+      ...raw
+        .filter((b) => b !== "All" && !isHiddenBranch(b))
+        .map((b) => ({ value: b, label: b })),
     ];
   }, [catalog?.branches]);
 

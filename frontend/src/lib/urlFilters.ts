@@ -19,6 +19,13 @@ export interface ExplorerFilters {
 export const DEFAULT_PAGE_SIZE = 10;
 export const ALLOWED_PAGE_SIZES = [10, 20, 30] as const;
 
+const HIDDEN_BRANCHES = new Set(["5G"]);
+
+/** Returns true for non-branch catalog entries that should be omitted from the UI. */
+export function isHiddenBranch(branch: string): boolean {
+  return HIDDEN_BRANCHES.has(branch.trim().toUpperCase());
+}
+
 const ALLOWED_SORT_BY: readonly SortByOption[] = [
   "max_cutoff_desc",
   "min_cutoff_desc",
@@ -71,7 +78,8 @@ export function parseFiltersFromSearch(
   const category = rawCategory && rawCategory.trim() ? rawCategory.trim() : defaults.category;
 
   const rawBranch = params.get("branch");
-  const branch = rawBranch && rawBranch.trim() ? rawBranch.trim() : "All";
+  const trimmedBranch = rawBranch?.trim() ?? "";
+  const branch = trimmedBranch && !isHiddenBranch(trimmedBranch) ? trimmedBranch : "All";
 
   const rawDivision = params.get("division");
   const division = rawDivision && rawDivision.trim() ? rawDivision.trim() : "All";
