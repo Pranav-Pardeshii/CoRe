@@ -164,6 +164,65 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("CORE_RECOMMENDER_YEARS", "RECOMMENDER_YEARS"),
     )
 
+    GROQ_API_KEY: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("CORE_GROQ_API_KEY", "GROQ_API_KEY"),
+    )
+    GROQ_MODELS: list[str] = Field(
+        default_factory=lambda: [
+            "openai/gpt-oss-20b",
+            "openai/gpt-oss-120b",
+            "qwen/qwen3.8-27b",
+        ],
+        validation_alias=AliasChoices("CORE_GROQ_MODELS", "GROQ_MODELS"),
+    )
+    GROQ_TIMEOUT_SECONDS: float = Field(
+        default=8.0,
+        gt=0,
+        validation_alias=AliasChoices("CORE_GROQ_TIMEOUT_SECONDS", "GROQ_TIMEOUT_SECONDS"),
+    )
+    AI_RATE_LIMIT_MAX_REQUESTS: int = Field(
+        default=8,
+        ge=1,
+        validation_alias=AliasChoices(
+            "CORE_AI_RATE_LIMIT_MAX_REQUESTS",
+            "AI_RATE_LIMIT_MAX_REQUESTS",
+        ),
+    )
+    AI_DAILY_IP_MAX_REQUESTS: int = Field(
+        default=25,
+        ge=1,
+        validation_alias=AliasChoices(
+            "CORE_AI_DAILY_IP_MAX_REQUESTS",
+            "AI_DAILY_IP_MAX_REQUESTS",
+        ),
+    )
+    AI_CACHE_TTL_SECONDS: int = Field(
+        default=86400,
+        ge=0,
+        validation_alias=AliasChoices(
+            "CORE_AI_CACHE_TTL_SECONDS",
+            "AI_CACHE_TTL_SECONDS",
+        ),
+    )
+    AI_CACHE_MAX_ENTRIES: int = Field(
+        default=1000,
+        ge=1,
+        validation_alias=AliasChoices(
+            "CORE_AI_CACHE_MAX_ENTRIES",
+            "AI_CACHE_MAX_ENTRIES",
+        ),
+    )
+
+    @field_validator("GROQ_API_KEY", mode="after")
+    @classmethod
+    def normalize_groq_api_key(cls, value: str | None) -> str | None:
+        """Treat blank API key strings as unset so fallback mode activates cleanly."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
     @field_validator("SECRET_KEY")
     @classmethod
     def validate_secret_key(cls, value: str) -> str:

@@ -82,6 +82,8 @@ _auth_ip_rate_limiter = InMemoryRateLimiter()
 _auth_username_rate_limiter = InMemoryRateLimiter()
 _public_rate_limiter = InMemoryRateLimiter()
 _saved_list_rate_limiter = InMemoryRateLimiter()
+_ai_minute_rate_limiter = InMemoryRateLimiter()
+_ai_daily_rate_limiter = InMemoryRateLimiter()
 
 
 def get_auth_ip_rate_limiter() -> InMemoryRateLimiter:
@@ -100,6 +102,14 @@ def get_saved_list_rate_limiter() -> InMemoryRateLimiter:
     return _saved_list_rate_limiter
 
 
+def get_ai_minute_rate_limiter() -> InMemoryRateLimiter:
+    return _ai_minute_rate_limiter
+
+
+def get_ai_daily_rate_limiter() -> InMemoryRateLimiter:
+    return _ai_daily_rate_limiter
+
+
 def get_auth_rate_limiter() -> InMemoryRateLimiter:
     """Alias for auth IP rate limiter."""
     return _auth_ip_rate_limiter
@@ -111,6 +121,8 @@ def reset_all_rate_limiters() -> None:
     _auth_username_rate_limiter.reset()
     _public_rate_limiter.reset()
     _saved_list_rate_limiter.reset()
+    _ai_minute_rate_limiter.reset()
+    _ai_daily_rate_limiter.reset()
 
 
 def _is_ip_trusted(ip_str: str, trusted_entries: list[str]) -> bool:
@@ -219,3 +231,47 @@ def enforce_saved_list_rate_limit(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many saved-list requests. Please slow down and try again.",
         )
+
+
+_AI_MINUTE_WINDOW_SECONDS = 60
+_AI_DAILY_WINDOW_SECONDS = 86_400
+
+
+async def enforce_ai_rate_limit(
+    request: Request,
+    settings: Settings = Depends(get_app_settings),
+    minute_limiter: InMemoryRateLimiter = Depends(get_ai_minute_rate_limiter),
+    daily_limiter: InMemoryRateLimiter = Depends(get_ai_daily_rate_limiter),
+) -> None:
+    """Enforce both per-minute (60s) and daily (86400s) per-IP limits on smart search."""
+    client_ip = extract_client_ip(
+        request,
+        settings.TRUSTED_PROXY_IPS,
+        settings.TRUSTED_PROXY_HOPS,
+    )
+    minute_key = f"ai_min:{client_ip}"
+    daily_key = f"ai_day:{client_ip}"
+
+    if not minute_limiter.is_allowed(
+        minute_key,
+        max_requests=settings.AI_RATE_LIMIT_MAX_REQUESTS,
+        window_seconds=_AI_MINUTE_WINDOW_SECONDS,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many smart searches in a short time. Please wait a minute and try again.",
+        )
+    if not daily_limiter.is_allowed(
+        daily_key,
+        max_requests=settings.AI_DAILY_IP_MAX_REQUESTS,
+        window_seconds=_AI_DAILY_WINDOW_SECONDS,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Daily smart search limit reached. Please use the filters below or try tomorrow."
+            ),
+        )
+
+    minute_limiter.record(minute_key, window_seconds=_AI_MINUTE_WINDOW_SECONDS)
+    daily_limiter.record(daily_key, window_seconds=_AI_DAILY_WINDOW_SECONDS)

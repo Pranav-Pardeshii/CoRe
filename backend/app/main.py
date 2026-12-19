@@ -3,7 +3,7 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request, Response, status
@@ -25,11 +25,12 @@ from backend.app.core.logging import (
 )
 from backend.app.core.rate_limit import enforce_public_rate_limit
 from backend.app.infrastructure.database.session import DatabaseManager, get_db_session
+from backend.app.modules.ai_search.service import AiSearchService
 
 logger = logging.getLogger(__name__)
 
 _REQUEST_ID_RE = re.compile(r"\A[A-Za-z0-9._-]{1,64}\Z")
-_NO_STORE_PREFIXES = ("/auth", "/saved-lists")
+_NO_STORE_PREFIXES = ("/auth", "/saved-lists", "/ai")
 _READINESS_CACHE_TTL_SECONDS = 2.0
 
 
@@ -85,14 +86,17 @@ def create_app(
     )
 
     @asynccontextmanager
-    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
         db_manager = DatabaseManager()
         db_manager.init(resolved_settings, url_override=database_url_override)
+        ai_search_service = AiSearchService()
         application.state.settings = resolved_settings
         application.state.db_manager = db_manager
+        application.state.ai_search_service = ai_search_service
         try:
             yield
         finally:
+            await ai_search_service.aclose()
             await db_manager.dispose()
 
     docs_enabled = resolved_settings.ENVIRONMENT != "production"

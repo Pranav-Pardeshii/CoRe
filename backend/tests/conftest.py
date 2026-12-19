@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 import pytest
 from backend.app.core.config import Settings
 from backend.app.core.rate_limit import reset_all_rate_limiters
+from backend.app.modules.ai_search.service import clear_ai_search_cache
 from backend.app.modules.catalog.repository import clear_catalog_cache
 from backend.app.modules.recommendations.repository import clear_recommendations_cache
 
@@ -70,6 +71,7 @@ def reset_process_caches() -> None:
     reset_all_rate_limiters()
     clear_recommendations_cache()
     clear_catalog_cache()
+    clear_ai_search_cache()
 
 
 @pytest.fixture
