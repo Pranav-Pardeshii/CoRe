@@ -193,36 +193,52 @@ class SavedListService:
                 session, branch_codes
             )
 
+            owned_normalized = {code.upper() for code in owned_branch_codes}
+            catalog_lookup = {
+                canonical_code.upper(): (canonical_code, info)
+                for canonical_code, info in catalog_map.items()
+            }
+
             next_sort_order = 1 if max_sort_order is None else max_sort_order + 1
             imported = 0
             skipped_duplicates = 0
             skipped_limit = 0
             invalid_codes = 0
+            invalid_branch_codes: list[str] = []
+            skipped_limit_branch_codes: list[str] = []
 
             for code in branch_codes:
-                if code in owned_branch_codes:
+                normalized_code = code.upper()
+                if normalized_code in owned_normalized:
                     skipped_duplicates += 1
-                elif code not in catalog_map:
+                elif normalized_code not in catalog_lookup:
                     invalid_codes += 1
+                    invalid_branch_codes.append(code)
                 elif current_count >= MAX_SAVED_LIST_ITEMS:
                     skipped_limit += 1
+                    skipped_limit_branch_codes.append(code)
                 else:
-                    branch_info = catalog_map[code]
+                    canonical_code, branch_info = catalog_lookup[normalized_code]
                     await self._repository.create_item(
                         session,
                         user_id=user_id,
                         college_code=branch_info.college_code,
-                        branch_code=code,
+                        branch_code=canonical_code,
                         college_name=branch_info.college_name,
                         branch_name=branch_info.branch_name,
                         sort_order=next_sort_order,
                     )
-                    owned_branch_codes.add(code)
+                    owned_normalized.add(normalized_code)
                     next_sort_order += 1
                     current_count += 1
                     imported += 1
 
             await session.commit()
+        except IntegrityError as exc:
+            await session.rollback()
+            if _is_duplicate_entry_error(exc):
+                raise ConflictError("One or more items are already in your saved list.") from exc
+            raise AppError("Unable to save items due to data constraint.", status_code=400) from exc
         except AppError:
             raise
         except Exception:
@@ -234,4 +250,6 @@ class SavedListService:
             skipped_duplicates=skipped_duplicates,
             skipped_limit=skipped_limit,
             invalid_codes=invalid_codes,
+            invalid_branch_codes=invalid_branch_codes,
+            skipped_limit_branch_codes=skipped_limit_branch_codes,
         )

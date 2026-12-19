@@ -6,6 +6,15 @@ class SavedListCreateRequest(BaseModel):
 
     branch_code: str
 
+    @field_validator("branch_code")
+    @classmethod
+    def validate_non_blank_branch_code(cls, value: str) -> str:
+        """Strip whitespace and reject blank branch codes."""
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("branch_code must not be blank.")
+        return stripped
+
 
 class SavedListReorderRequest(BaseModel):
     """Request payload for reordering the user's saved list."""
@@ -71,3 +80,5 @@ class SavedListBulkCreateResponse(BaseModel):
     skipped_duplicates: int
     skipped_limit: int
     invalid_codes: int
+    invalid_branch_codes: list[str] = Field(default_factory=list)
+    skipped_limit_branch_codes: list[str] = Field(default_factory=list)

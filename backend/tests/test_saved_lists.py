@@ -11,6 +11,7 @@ from backend.app.modules.catalog.repository import BranchCollegeInfo
 from backend.app.modules.saved_lists.repository import SavedListRepository
 from backend.app.modules.saved_lists.schemas import (
     SavedListBulkCreateRequest,
+    SavedListCreateRequest,
     SavedListItemOut,
     SavedListReorderRequest,
 )
@@ -345,3 +346,127 @@ def test_saved_list_bulk_schema_deduplication() -> None:
 def test_saved_list_bulk_schema_rejects_all_blank() -> None:
     with pytest.raises(ValidationError):
         SavedListBulkCreateRequest(branch_codes=["  ", ""])
+
+
+def test_saved_list_create_schema_strips_and_rejects_blank() -> None:
+    assert SavedListCreateRequest(branch_code="  0627124510  ").branch_code == "0627124510"
+    with pytest.raises(ValidationError):
+        SavedListCreateRequest(branch_code="   ")
+    with pytest.raises(ValidationError):
+        SavedListCreateRequest(branch_code="")
+
+
+async def test_bulk_create_items_returns_exact_invalid_and_limit_lists() -> None:
+    repo = AsyncMock()
+    catalog_repo = AsyncMock()
+    repo.lock_user_for_update.return_value = True
+    repo.get_count_and_max_sort_order.return_value = (MAX_SAVED_LIST_ITEMS, MAX_SAVED_LIST_ITEMS)
+    repo.get_owned_branch_codes.return_value = set()
+    catalog_repo.get_branches_with_colleges.return_value = {
+        "CODE_AT_CAP": BranchCollegeInfo(
+            college_code="06271", college_name="PICT", branch_name="Computer Engineering"
+        ),
+    }
+
+    session = AsyncMock()
+    service = SavedListService(repository=repo, catalog_repository=catalog_repo)
+
+    result = await service.bulk_create_items(
+        session,
+        user_id=5,
+        branch_codes=["INVALID999", "CODE_AT_CAP"],
+    )
+
+    assert result.imported == 0
+    assert result.skipped_duplicates == 0
+    assert result.invalid_codes == 1
+    assert result.skipped_limit == 1
+    assert result.invalid_branch_codes == ["INVALID999"]
+    assert result.skipped_limit_branch_codes == ["CODE_AT_CAP"]
+    repo.create_item.assert_not_awaited()
+    session.commit.assert_awaited_once()
+
+
+async def test_bulk_create_items_handles_case_variant_duplicates_and_canonical_code() -> None:
+    repo = AsyncMock()
+    catalog_repo = AsyncMock()
+    repo.lock_user_for_update.return_value = True
+    repo.get_count_and_max_sort_order.return_value = (0, None)
+    repo.get_owned_branch_codes.return_value = set()
+    catalog_repo.get_branches_with_colleges.return_value = {
+        "0627124510A": BranchCollegeInfo(
+            college_code="06271", college_name="PICT", branch_name="Computer Engineering"
+        ),
+    }
+
+    session = AsyncMock()
+    service = SavedListService(repository=repo, catalog_repository=catalog_repo)
+
+    result = await service.bulk_create_items(
+        session,
+        user_id=5,
+        branch_codes=["0627124510a", "0627124510A"],
+    )
+
+    assert result.imported == 1
+    assert result.skipped_duplicates == 1
+    assert result.invalid_codes == 0
+    assert result.skipped_limit == 0
+    assert result.invalid_branch_codes == []
+    assert result.skipped_limit_branch_codes == []
+    repo.create_item.assert_awaited_once_with(
+        session,
+        user_id=5,
+        college_code="06271",
+        branch_code="0627124510A",
+        college_name="PICT",
+        branch_name="Computer Engineering",
+        sort_order=1,
+    )
+    session.commit.assert_awaited_once()
+
+    # Already-owned uppercase branch code skips lowercase variant without attempting INSERT
+    repo.reset_mock()
+    session.reset_mock()
+    repo.lock_user_for_update.return_value = True
+    repo.get_count_and_max_sort_order.return_value = (1, 1)
+    repo.get_owned_branch_codes.return_value = {"0627124510A"}
+    dup_result = await service.bulk_create_items(
+        session,
+        user_id=5,
+        branch_codes=["0627124510a"],
+    )
+    assert dup_result.imported == 0
+    assert dup_result.skipped_duplicates == 1
+    repo.create_item.assert_not_awaited()
+
+
+async def test_bulk_create_items_catches_integrity_error_and_rolls_back() -> None:
+    repo = AsyncMock()
+    catalog_repo = AsyncMock()
+    repo.lock_user_for_update.return_value = True
+    repo.get_count_and_max_sort_order.return_value = (0, None)
+    repo.get_owned_branch_codes.return_value = set()
+    catalog_repo.get_branches_with_colleges.return_value = {
+        "0627124510": BranchCollegeInfo(
+            college_code="06271", college_name="PICT", branch_name="Computer Engineering"
+        ),
+    }
+    session = AsyncMock()
+    service = SavedListService(repository=repo, catalog_repository=catalog_repo)
+
+    repo.create_item.side_effect = IntegrityError("INSERT", {}, Exception("Duplicate entry"))
+    with pytest.raises(ConflictError) as dup_exc:
+        await service.bulk_create_items(session, user_id=5, branch_codes=["0627124510"])
+    assert dup_exc.value.status_code == 409
+    session.rollback.assert_awaited_once()
+
+    session.reset_mock()
+    repo.create_item.side_effect = IntegrityError(
+        "INSERT", {}, Exception("Cannot add or update a child row")
+    )
+    with pytest.raises(AppError) as fk_exc:
+        await service.bulk_create_items(session, user_id=5, branch_codes=["0627124510"])
+    assert fk_exc.value.status_code == 400
+    assert not isinstance(fk_exc.value, ConflictError)
+    session.rollback.assert_awaited_once()
