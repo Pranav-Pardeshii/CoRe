@@ -41,6 +41,13 @@ Backend configuration is validated by `Settings` in [`backend/app/core/config.py
 | `CORE_PUBLIC_RATE_LIMIT_MAX_REQUESTS` / `CORE_PUBLIC_RATE_LIMIT_WINDOW_SECONDS` | Per-IP sliding window for `/ping`, `/catalog/filters`, `/recommender/`, `/trends/` | `60` / `60` |
 | `CORE_SAVED_LIST_RATE_LIMIT_MAX_REQUESTS` / `CORE_SAVED_LIST_RATE_LIMIT_WINDOW_SECONDS` | Per-user sliding window for `/saved-lists/` endpoints | `60` / `60` |
 | `CORE_RECOMMENDER_YEARS` | Explicit JSON list of admission years to query (unset = latest 2 distinct years in DB) | Optional (`None`) |
+| `CORE_GROQ_API_KEY` | Optional Groq API key for `POST /ai/parse-query` (unset = deterministic fallback parser) | Optional (`None`) |
+| `CORE_GROQ_MODELS` | Ordered JSON list of Groq model IDs for fallback | `["openai/gpt-oss-20b","openai/gpt-oss-120b","qwen/qwen3.8-27b"]` |
+| `CORE_GROQ_TIMEOUT_SECONDS` | Per-attempt HTTP timeout for Groq requests | `8.0` |
+| `CORE_AI_RATE_LIMIT_MAX_REQUESTS` | Per-IP per-minute (60s) smart search request limit | `8` |
+| `CORE_AI_DAILY_IP_MAX_REQUESTS` | Per-IP daily (86400s) smart search request limit | `25` |
+| `CORE_AI_CACHE_TTL_SECONDS` | TTL in seconds for cached successful smart search parses | `86400` |
+| `CORE_AI_CACHE_MAX_ENTRIES` | Maximum entries in the process-local LRU smart search cache | `1000` |
 | `VITE_API_BASE_URL` | Frontend (`frontend/.env`) backend base URL without trailing slash | `http://127.0.0.1:8000` |
 
 Integration test environment variables (used only by `backend/tests/test_mysql_integration.py`): `CORE_TEST_DATABASE_URL`, `CORE_TEST_ALLOW_DESTRUCTIVE`, and optional `CORE_TEST_ALLOWED_HOSTS`.
