@@ -138,10 +138,16 @@ export function CollegeResults({
               )}
             </div>
             <p className="mt-0.5 text-[12.5px] text-ink-secondary">
-              {decodedCategory.displayText}
+              {filters.categories.length > 1
+                ? filters.categories.join(", ")
+                : decodedCategory.displayText}
               {filters.division !== "All" ? ` · ${filters.division}` : ""}
               {filters.level !== "All" ? ` · ${decodeSeatLevel(filters.level)}` : ""}
-              {filters.branch !== "All" ? ` · ${filters.branch}` : ""}
+              {filters.branches.length > 1
+                ? ` · ${filters.branches.join(", ")}`
+                : filters.branch !== "All"
+                  ? ` · ${filters.branch}`
+                  : ""}
               {filters.instituteType !== "All" ? ` · ${filters.instituteType}` : ""}
               {filters.search.trim() ? ` · "${filters.search.trim()}"` : ""}
               {totalCount > 0 ? ` · Showing ${startRank}–${endRank}` : ""}

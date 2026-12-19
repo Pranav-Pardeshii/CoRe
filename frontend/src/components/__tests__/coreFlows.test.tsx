@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { clearAuthSession, setAuthSession } from "../../api/authSession";
@@ -28,7 +28,9 @@ describe("URL filter synchronization", () => {
       percentileText: "99.4821500",
       percentile: 99.48215,
       category: "LOBCH",
+      categories: [],
       branch: "Computer Engineering",
+      branches: [],
       division: "Pune Division",
       level: "HU_HU",
       search: "COEP",
@@ -74,7 +76,9 @@ describe("URL filter synchronization", () => {
           percentileText: "98.7654321",
           percentile: 98.7654321,
           category: "All",
+          categories: [],
           branch: "All",
+          branches: [],
           division: "All",
           level: "All",
           search: "",
@@ -1068,5 +1072,167 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     });
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/VJTI Mumbai/i);
+  });
+
+  it("applies smart search multi-value filters, renders removable chips and basic notice without jargon, and clears on reset", async () => {
+    window.history.replaceState(null, "", "/?percentile=95.0000000&category=GOPENS");
+
+    const parsedRoundTrip = parseFiltersFromSearch(
+      "?percentile=96.4&category=All&categories=GOBCH&categories=GOBCS&branches=Computer+Engineering&branches=Information+Technology&division=Pune+Division",
+    );
+    expect(parsedRoundTrip.filters.categories).toEqual(["GOBCH", "GOBCS"]);
+    expect(parsedRoundTrip.filters.branches).toEqual([
+      "Computer Engineering",
+      "Information Technology",
+    ]);
+
+    const recommenderUrls: string[] = [];
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (url.includes("/catalog/filters")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              categories: ["GOPENS", "GOBCH", "GOBCS"],
+              branches: ["Computer Engineering", "Information Technology"],
+              divisions: ["Pune Division"],
+              years: [2026, 2025],
+              levels: ["SL", "HU_HU"],
+              institute_types: ["Government", "Autonomous", "Un-Aided"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/ai/parse-query") && method === "POST") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              parsed: {
+                percentile: 96.4,
+                categories: ["GOBCH", "GOBCS"],
+                branches: ["Computer Engineering", "Information Technology"],
+                division: "Pune Division",
+                level: null,
+                institute_type: "Autonomous",
+                search: null,
+                sort_by: "max_cutoff_desc",
+              },
+              clarifications: [
+                "Showing both Home University (GOBCH) and State Level (GOBCS) OBC seats.",
+              ],
+              source: "basic",
+              raw_matched_fields: [
+                "percentile",
+                "categories",
+                "branches",
+                "division",
+                "institute_type",
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/recommender/")) {
+        recommenderUrls.push(url);
+        return Promise.resolve(
+          new Response(JSON.stringify({ count: 0, eligible_colleges: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    const input = await screen.findByRole("textbox", { name: /Smart Search/i });
+    fireEvent.change(input, {
+      target: { value: "96.4 percentile, OBC male from Pune, CS or IT autonomous" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Parse & Search/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Smart search is busy right now, so we matched the clear details/i),
+      ).toBeInTheDocument();
+    });
+
+    // Verify removable chips & clarification notice inside the Smart Search section
+    const smartSection = screen.getByRole("region", { name: /Smart search/i });
+    expect(within(smartSection).getByText("96.4%ile")).toBeInTheDocument();
+    expect(within(smartSection).getByText("GOBCH")).toBeInTheDocument();
+    expect(within(smartSection).getByText("GOBCS")).toBeInTheDocument();
+    expect(within(smartSection).getByText("Computer Engineering")).toBeInTheDocument();
+    expect(within(smartSection).getByText("Information Technology")).toBeInTheDocument();
+    expect(within(smartSection).getByText("Autonomous")).toBeInTheDocument();
+    expect(
+      within(smartSection).getByText(
+        /Showing both Home University \(GOBCH\) and State Level \(GOBCS\) OBC seats\./i,
+      ),
+    ).toBeInTheDocument();
+
+    // Verify banned jargon is absent from the smart search section
+    const smartSectionText = smartSection.textContent ?? "";
+    for (const banned of [
+      /\bFastAPI\b/i,
+      /\bAPI\b/i,
+      /\bbackend\b/i,
+      /\bserver\b/i,
+      /\bMySQL\b/i,
+      /\bdatabase\b/i,
+      /\bSQL\b/i,
+      /\bJSON\b/i,
+      /\bJWT\b/i,
+      /\btoken\b/i,
+      /\bendpoint\b/i,
+      /\bECS\b/i,
+      /\bAWS\b/i,
+      /\bLLM\b/i,
+      /\bGroq\b/i,
+      /\b(401|404|429|500|502|503)\b/,
+    ]) {
+      expect(smartSectionText).not.toMatch(banned);
+    }
+
+    // Verify recommender received repeated multi-value query params
+    await waitFor(() => {
+      expect(
+        recommenderUrls.some(
+          (u) =>
+            u.includes("categories=GOBCH") &&
+            u.includes("categories=GOBCS") &&
+            u.includes("branches=Computer+Engineering") &&
+            u.includes("branches=Information+Technology"),
+        ),
+      ).toBe(true);
+    });
+
+    // Removing GOBCH leaves GOBCS active as a single category
+    fireEvent.click(screen.getByRole("button", { name: /Remove GOBCH filter/i }));
+    await waitFor(() => {
+      expect(window.location.search).toContain("category=GOBCS");
+      expect(window.location.search).not.toContain("categories=GOBCH");
+    });
+
+    // Reset filters clears multi-value branches too
+    fireEvent.click(
+      screen.getByRole("button", { name: /Reset branch, division & search filters/i }),
+    );
+    await waitFor(() => {
+      expect(window.location.search).not.toContain("branches=");
+      expect(window.location.search).not.toContain("categories=");
+    });
   });
 });

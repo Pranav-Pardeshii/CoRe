@@ -131,11 +131,15 @@ export function FilterBar({
       return;
     }
     setPercentileError(null);
+    const categoryChanged = draftCategory !== activeFilters.category;
+    const branchChanged = draftBranch !== activeFilters.branch;
     onApplyFilters({
       percentileText: draftPercentile.trim(),
       percentile: numeric,
       category: draftCategory,
+      categories: categoryChanged ? [] : activeFilters.categories,
       branch: draftBranch,
+      branches: branchChanged ? [] : activeFilters.branches,
       division: draftDivision,
       level: draftLevel,
       search: draftSearch.trim(),
@@ -160,7 +164,7 @@ export function FilterBar({
   }
 
   const activeFilterCount =
-    (activeFilters.branch !== "All" ? 1 : 0) +
+    (activeFilters.branch !== "All" || activeFilters.branches.length > 0 ? 1 : 0) +
     (activeFilters.division !== "All" ? 1 : 0) +
     (activeFilters.level !== "All" ? 1 : 0) +
     (activeFilters.instituteType !== "All" ? 1 : 0) +

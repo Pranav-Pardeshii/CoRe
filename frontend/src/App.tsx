@@ -3,13 +3,14 @@ import { GitCompareArrows, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchRecommendations } from "./api/client";
 import { ApiClientError } from "./api/errors";
-import type { EligibleCollege } from "./api/types";
+import type { AiParseQueryResponse, EligibleCollege } from "./api/types";
 import { AuthModal } from "./components/AuthModal";
 import { CollegeResults, MAX_COMPARE_COLLEGES } from "./components/CollegeResults";
 import { CompareDrawer } from "./components/CompareDrawer";
 import { FilterBar } from "./components/FilterBar";
 import { Header } from "./components/Header";
 import { ShortlistView } from "./components/ShortlistView";
+import { SmartSearchBar, type SmartSearchMeta } from "./components/SmartSearchBar";
 import { TrendsSheet } from "./components/TrendsSheet";
 import { useAuth } from "./context/AuthContext";
 import { useCatalogFilters } from "./hooks/useCatalogFilters";
@@ -39,19 +40,23 @@ export function App() {
     null,
   );
   const [savingBranchCode, setSavingBranchCode] = useState<string | null>(null);
+  const [smartSearchMeta, setSmartSearchMeta] = useState<SmartSearchMeta | null>(null);
   const hasSyncedCatalogDefault = useRef(false);
-  const prevCategoryRef = useRef(filters.category);
+  const prevCategoryKeyRef = useRef(
+    `${filters.category}|${filters.categories.join(",")}`,
+  );
   const prevViewRef = useRef(activeView);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Clear compared colleges and close compare drawer whenever filters.category changes
+  // Clear compared colleges and close compare drawer whenever active category selection changes
   useEffect(() => {
-    if (prevCategoryRef.current !== filters.category) {
-      prevCategoryRef.current = filters.category;
+    const nextKey = `${filters.category}|${filters.categories.join(",")}`;
+    if (prevCategoryKeyRef.current !== nextKey) {
+      prevCategoryKeyRef.current = nextKey;
       setComparedColleges([]);
       setCompareDrawerOpen(false);
     }
-  }, [filters.category]);
+  }, [filters.category, filters.categories]);
 
   // Clean up toast timer on unmount
   useEffect(() => {
@@ -69,10 +74,12 @@ export function App() {
     }
     hasSyncedCatalogDefault.current = true;
     const params = new URLSearchParams(window.location.search);
-    if (!params.has("category")) {
+    if (!params.has("category") && !params.has("categories")) {
       const preferred = catalogQuery.data.categories.includes("GOPENS") ? "GOPENS" : "All";
       setFilters((prev) =>
-        prev.category === preferred ? prev : { ...prev, category: preferred, page: 1 },
+        prev.category === preferred && prev.categories.length === 0
+          ? prev
+          : { ...prev, category: preferred, categories: [], page: 1 },
       );
     }
   }, [catalogQuery.data]);
@@ -111,7 +118,9 @@ export function App() {
       "recommender",
       filters.percentile,
       filters.category,
+      filters.categories,
       filters.branch,
+      filters.branches,
       filters.division,
       filters.level,
       filters.search,
@@ -125,7 +134,9 @@ export function App() {
         {
           percentile: filters.percentile,
           category: filters.category,
+          categories: filters.categories,
           branch: filters.branch,
+          branches: filters.branches,
           division: filters.division,
           level: filters.level,
           search: filters.search,
@@ -220,6 +231,141 @@ export function App() {
     });
   }
 
+  function handleSmartParsedResult(result: AiParseQueryResponse) {
+    const { parsed } = result;
+    const hasCategories = parsed.categories.length > 0;
+    const hasBranches = parsed.branches.length > 0;
+
+    setFilters((prev) => ({
+      percentile: parsed.percentile ?? prev.percentile,
+      percentileText: parsed.percentile !== null ? String(parsed.percentile) : prev.percentileText,
+      category:
+        parsed.categories.length > 1
+          ? "All"
+          : parsed.categories.length === 1
+            ? parsed.categories[0]!
+            : prev.category,
+      categories: parsed.categories.length > 1 ? parsed.categories : hasCategories ? [] : prev.categories,
+      branch:
+        parsed.branches.length > 1
+          ? "All"
+          : parsed.branches.length === 1
+            ? parsed.branches[0]!
+            : "All",
+      branches: parsed.branches.length > 1 ? parsed.branches : [],
+      division: parsed.division ?? "All",
+      level: parsed.level ?? "All",
+      search: parsed.search ?? "",
+      instituteType: parsed.institute_type ?? "All",
+      sortBy: parsed.sort_by,
+      page: 1,
+      pageSize: prev.pageSize,
+    }));
+
+    setSmartSearchMeta({
+      source: result.source,
+      clarifications: result.clarifications,
+      appliedFields: {
+        percentile: parsed.percentile !== null,
+        categories: hasCategories,
+        branches: hasBranches,
+        division: parsed.division !== null,
+        level: parsed.level !== null,
+        instituteType: parsed.institute_type !== null,
+        search: parsed.search !== null,
+        sortBy: parsed.sort_by !== "max_cutoff_desc",
+      },
+    });
+  }
+
+  function handleRemoveSmartChip(
+    kind:
+      | "percentile"
+      | "category"
+      | "branch"
+      | "division"
+      | "level"
+      | "instituteType"
+      | "search"
+      | "sortBy",
+    value?: string,
+  ) {
+    const fallbackCategory = catalogQuery.data?.categories.includes("GOPENS") ? "GOPENS" : "All";
+    setFilters((prev) => {
+      if (kind === "percentile") {
+        return { ...prev, percentile: 95, percentileText: "95.0000000", page: 1 };
+      }
+      if (kind === "category") {
+        if (prev.categories.length > 1 && value) {
+          const remaining = prev.categories.filter((c) => c !== value);
+          return remaining.length === 1
+            ? { ...prev, category: remaining[0]!, categories: [], page: 1 }
+            : { ...prev, category: "All", categories: remaining, page: 1 };
+        }
+        return { ...prev, category: fallbackCategory, categories: [], page: 1 };
+      }
+      if (kind === "branch") {
+        if (prev.branches.length > 1 && value) {
+          const remaining = prev.branches.filter((b) => b !== value);
+          return remaining.length === 1
+            ? { ...prev, branch: remaining[0]!, branches: [], page: 1 }
+            : { ...prev, branch: "All", branches: remaining, page: 1 };
+        }
+        return { ...prev, branch: "All", branches: [], page: 1 };
+      }
+      if (kind === "division") {
+        return { ...prev, division: "All", page: 1 };
+      }
+      if (kind === "level") {
+        return { ...prev, level: "All", page: 1 };
+      }
+      if (kind === "instituteType") {
+        return { ...prev, instituteType: "All", page: 1 };
+      }
+      if (kind === "search") {
+        return { ...prev, search: "", page: 1 };
+      }
+      return { ...prev, sortBy: "max_cutoff_desc", page: 1 };
+    });
+
+    if (kind === "percentile") {
+      setSmartSearchMeta((prev) =>
+        prev
+          ? { ...prev, appliedFields: { ...prev.appliedFields, percentile: false } }
+          : null,
+      );
+    }
+  }
+
+  function handleApplyManualFilters(next: ExplorerFilters) {
+    setFilters(next);
+    setSmartSearchMeta((prev) =>
+      prev
+        ? {
+            ...prev,
+            appliedFields: {
+              percentile:
+                prev.appliedFields.percentile && next.percentileText === filters.percentileText,
+              categories:
+                prev.appliedFields.categories &&
+                next.category === filters.category &&
+                next.categories.length === filters.categories.length,
+              branches:
+                prev.appliedFields.branches &&
+                next.branch === filters.branch &&
+                next.branches.length === filters.branches.length,
+              division: prev.appliedFields.division && next.division === filters.division,
+              level: prev.appliedFields.level && next.level === filters.level,
+              instituteType:
+                prev.appliedFields.instituteType && next.instituteType === filters.instituteType,
+              search: prev.appliedFields.search && next.search === filters.search,
+              sortBy: prev.appliedFields.sortBy && next.sortBy === filters.sortBy,
+            },
+          }
+        : null,
+    );
+  }
+
   const catalogErrorMessage =
     catalogQuery.error instanceof Error ? catalogQuery.error.message : null;
   const recommenderErrorMessage =
@@ -286,13 +432,23 @@ export function App() {
 
         {activeView === "explorer" ? (
           <>
+            <SmartSearchBar
+              filters={filters}
+              meta={smartSearchMeta}
+              onParsedResult={handleSmartParsedResult}
+              onRemoveChip={handleRemoveSmartChip}
+              onDismissNotice={() =>
+                setSmartSearchMeta((prev) => (prev ? { ...prev, clarifications: [] } : null))
+              }
+            />
+
             <FilterBar
               catalog={catalogQuery.data}
               catalogLoading={catalogQuery.isLoading}
               catalogError={catalogErrorMessage}
               onRetryCatalog={() => void catalogQuery.refetch()}
               activeFilters={filters}
-              onApplyFilters={(next) => setFilters(next)}
+              onApplyFilters={handleApplyManualFilters}
             />
 
             <CollegeResults
@@ -303,17 +459,27 @@ export function App() {
               isFetching={recommenderQuery.isFetching}
               errorMessage={recommenderErrorMessage}
               onRetry={() => void recommenderQuery.refetch()}
-              onResetFilters={() =>
+              onResetFilters={() => {
+                setSmartSearchMeta(null);
                 setFilters((prev) => ({
                   ...prev,
+                  category:
+                    prev.categories.length > 0
+                      ? catalogQuery.data?.categories.includes("GOPENS")
+                        ? "GOPENS"
+                        : "All"
+                      : prev.category,
+                  categories: [],
                   branch: "All",
+                  branches: [],
                   division: "All",
                   level: "All",
                   instituteType: "All",
                   search: "",
+                  sortBy: "max_cutoff_desc",
                   page: 1,
-                }))
-              }
+                }));
+              }}
               onPageChange={(page) => setFilters((prev) => ({ ...prev, page }))}
               onPageSizeChange={(pageSize) =>
                 setFilters((prev) => ({ ...prev, pageSize, page: 1 }))

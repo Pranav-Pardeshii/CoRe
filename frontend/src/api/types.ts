@@ -31,7 +31,9 @@ export type SortByOption = "max_cutoff_desc" | "min_cutoff_desc" | "closest_matc
 export interface RecommenderParams {
   percentile: number;
   category: string;
+  categories?: string[];
   branch: string;
+  branches?: string[];
   division: string;
   level?: string;
   search?: string;
@@ -39,6 +41,26 @@ export interface RecommenderParams {
   sort_by?: SortByOption;
   page: number;
   page_size: number;
+}
+
+export type AiParseSource = "ai" | "cache" | "basic";
+
+export interface ParsedSearchFilters {
+  percentile: number | null;
+  categories: string[];
+  branches: string[];
+  division: string | null;
+  level: string | null;
+  institute_type: string | null;
+  search: string | null;
+  sort_by: SortByOption;
+}
+
+export interface AiParseQueryResponse {
+  parsed: ParsedSearchFilters;
+  clarifications: string[];
+  source: AiParseSource;
+  raw_matched_fields: string[];
 }
 
 export interface TrendPoint {

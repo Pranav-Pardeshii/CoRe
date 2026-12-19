@@ -6,6 +6,7 @@ import {
   mapHttpErrorToHumanMessage,
 } from "./errors";
 import type {
+  AiParseQueryResponse,
   CatalogFiltersResponse,
   RecommenderParams,
   RecommenderResponse,
@@ -27,7 +28,7 @@ export function getApiBaseUrl(): string {
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
-  params?: Record<string, string | number | undefined | null>;
+  params?: Record<string, string | number | readonly string[] | undefined | null>;
   jsonBody?: unknown;
   formBody?: Record<string, string>;
   token?: string | null;
@@ -38,7 +39,7 @@ interface RequestOptions {
 
 function buildUrl(
   path: string,
-  params?: Record<string, string | number | undefined | null>,
+  params?: Record<string, string | number | readonly string[] | undefined | null>,
 ): string {
   const base = `${getApiBaseUrl()}${path}`;
   if (!params) {
@@ -46,7 +47,13 @@ function buildUrl(
   }
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && String(value) !== "") {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item.trim() !== "") {
+          search.append(key, item);
+        }
+      }
+    } else if (value !== undefined && value !== null && String(value) !== "") {
       search.set(key, String(value));
     }
   }
@@ -203,12 +210,17 @@ export function fetchRecommendations(
   params: RecommenderParams,
   signal?: AbortSignal,
 ): Promise<RecommenderResponse> {
+  const hasMultiCategories = Boolean(params.categories && params.categories.length > 0);
+  const hasMultiBranches = Boolean(params.branches && params.branches.length > 0);
+
   return requestApi<RecommenderResponse>("/recommender/", {
     method: "GET",
     params: {
       percentile: params.percentile,
-      category: params.category,
-      branch: params.branch,
+      category: hasMultiCategories ? "All" : params.category,
+      categories: hasMultiCategories ? params.categories : undefined,
+      branch: hasMultiBranches ? "All" : params.branch,
+      branches: hasMultiBranches ? params.branches : undefined,
       division: params.division,
       level: params.level && params.level !== "All" ? params.level : undefined,
       search: params.search?.trim() || undefined,
@@ -222,6 +234,18 @@ export function fetchRecommendations(
       page_size: params.page_size,
     },
     context: "recommender",
+    signal,
+  });
+}
+
+export function parseSmartSearchQuery(
+  query: string,
+  signal?: AbortSignal,
+): Promise<AiParseQueryResponse> {
+  return requestApi<AiParseQueryResponse>("/ai/parse-query", {
+    method: "POST",
+    jsonBody: { query },
+    context: "ai-parse",
     signal,
   });
 }

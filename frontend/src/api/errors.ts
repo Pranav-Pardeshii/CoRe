@@ -2,6 +2,7 @@ export type ErrorContext =
   | "catalog"
   | "recommender"
   | "trends"
+  | "ai-parse"
   | "auth-login"
   | "auth-register"
   | "saved-list-read"
@@ -65,6 +66,9 @@ export function mapHttpErrorToHumanMessage(
   const detail = rawDetail.toLowerCase();
 
   if (status === 429) {
+    if (context === "ai-parse") {
+      return "Too many smart searches in a short time. Please wait a minute or use the filters below.";
+    }
     return "Too many attempts in a short time. Please wait a minute and try again.";
   }
 
@@ -101,6 +105,9 @@ export function mapHttpErrorToHumanMessage(
     if (context === "recommender") {
       return "Please enter a percentile between 0 and 100 and check your filters.";
     }
+    if (context === "ai-parse") {
+      return "Please enter a short search phrase (at least 2 characters) and try again.";
+    }
     return "Please check your entries and try again.";
   }
 
@@ -114,6 +121,9 @@ export function mapHttpErrorToHumanMessage(
     if (context === "recommender") {
       return "Couldn't load colleges right now. Please try again.";
     }
+    if (context === "ai-parse") {
+      return "Smart search is unavailable right now. Please use the filters below.";
+    }
     return "Something went wrong on our side. Please try again in a moment.";
   }
 
@@ -125,6 +135,9 @@ export function mapHttpErrorToHumanMessage(
   }
   if (context === "trends") {
     return "Couldn't load cutoff history right now. Please try again.";
+  }
+  if (context === "ai-parse") {
+    return "Smart search couldn't read that search right now. Try the filters below.";
   }
   return "Couldn't complete your request right now. Please try again.";
 }
