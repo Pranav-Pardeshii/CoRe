@@ -93,8 +93,8 @@ export function parsePercentileInput(raw: string): number | null {
 }
 
 function escapeCsvCell(value: string): string {
-  const normalized = value.replace(/\r?\n/g, " ").trim();
-  const safePrefix = /^[=+\-@]/.test(normalized) ? `'${normalized}` : normalized;
+  const normalized = value.replace(/\r?\n/g, " ").replace(/^ +| +$/g, "");
+  const safePrefix = /^[=+\-@\t\r]/.test(normalized) ? `'${normalized}` : normalized;
   return `"${safePrefix.replace(/"/g, '""')}"`;
 }
 

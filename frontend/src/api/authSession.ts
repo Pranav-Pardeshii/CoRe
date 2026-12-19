@@ -84,7 +84,11 @@ export function clearAuthSession(bannerMessage?: string): void {
 }
 
 export function handleUnauthorizedSession(): void {
-  clearAuthSession("Your session timed out. Sign in again to view your saved list.");
+  memoryCredentials = null;
+  writeStorage(null);
+  queryClient.removeQueries({ queryKey: ["saved-list"] });
+  sessionBannerMessage = "Your session timed out. Sign in again to view your saved list.";
+  emitChange();
 }
 
 export function subscribeAuthSession(listener: SessionListener): () => void {

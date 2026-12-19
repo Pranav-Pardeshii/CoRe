@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { Bookmark, BookmarkCheck, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchTrends } from "../api/client";
 import type { EligibleCollege, SavedListItem } from "../api/types";
 import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
@@ -86,44 +86,23 @@ export function CompareDrawer({
     })),
   });
 
-  const trendDepKey =
-    trendQueries.map((q) => q.dataUpdatedAt).join(",") +
-    "|" +
-    colleges.map((c) => c.branch_code).join(",");
-
-  const { availableYears, availableLevels } = useMemo(() => {
-    const yearSet = new Set<number>();
-    const levelSet = new Set<string>();
-    for (const q of trendQueries) {
-      for (const pt of q.data?.trends ?? []) {
-        yearSet.add(pt.year);
-        levelSet.add(pt.level);
-      }
+  const yearSet = new Set<number>();
+  const levelSet = new Set<string>();
+  for (const q of trendQueries) {
+    for (const pt of q.data?.trends ?? []) {
+      yearSet.add(pt.year);
+      levelSet.add(pt.level);
     }
-    const years = Array.from(yearSet).sort((a, b) => b - a);
-    const levels = Array.from(levelSet).sort((a, b) => {
-      if (a === "SL") return -1;
-      if (b === "SL") return 1;
-      return a.localeCompare(b);
-    });
-    return { availableYears: years, availableLevels: levels };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trendDepKey]);
+  }
+  const availableYears = Array.from(yearSet).sort((a, b) => b - a);
+  const availableLevels = Array.from(levelSet).sort((a, b) => {
+    if (a === "SL") return -1;
+    if (b === "SL") return 1;
+    return a.localeCompare(b);
+  });
 
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedLevel, setSelectedLevel] = useState<string>("");
-
-  useEffect(() => {
-    if (availableYears.length > 0 && (selectedYear === null || !availableYears.includes(selectedYear))) {
-      setSelectedYear(availableYears[0] ?? null);
-    }
-  }, [availableYears, selectedYear]);
-
-  useEffect(() => {
-    if (availableLevels.length > 0 && !availableLevels.includes(selectedLevel)) {
-      setSelectedLevel(availableLevels[0] ?? "");
-    }
-  }, [availableLevels, selectedLevel]);
 
   useEffect(() => {
     if (!open) return;
@@ -147,35 +126,39 @@ export function CompareDrawer({
     : (availableLevels[0] ?? "");
 
   const isLoadingAny = trendQueries.some((q) => q.isLoading);
-  const hasErrorAny = trendQueries.some((q) => q.isError);
+  const failedColleges = colleges.filter((_, idx) => trendQueries[idx]?.isError);
+  const allFailed = colleges.length > 0 && failedColleges.length === colleges.length;
 
   const roundsSet = new Set<number>();
   let minVal = Infinity;
   let maxVal = -Infinity;
 
-  const series: CutoffSeries[] = colleges.map((college, idx) => {
-    const rawPoints = trendQueries[idx]?.data?.trends ?? [];
-    const pointsByRound: Record<number, number> = {};
-    for (const pt of rawPoints) {
-      if (
-        (activeYear === null || pt.year === activeYear) &&
-        (!activeLevel || pt.level === activeLevel)
-      ) {
-        pointsByRound[pt.round] = pt.percentile;
-        roundsSet.add(pt.round);
-        if (pt.percentile < minVal) minVal = pt.percentile;
-        if (pt.percentile > maxVal) maxVal = pt.percentile;
+  const series: CutoffSeries[] = colleges
+    .map((college, idx) => {
+      const query = trendQueries[idx];
+      const rawPoints = query?.isError ? [] : (query?.data?.trends ?? []);
+      const pointsByRound: Record<number, number> = {};
+      for (const pt of rawPoints) {
+        if (
+          (activeYear === null || pt.year === activeYear) &&
+          (!activeLevel || pt.level === activeLevel)
+        ) {
+          pointsByRound[pt.round] = pt.percentile;
+          roundsSet.add(pt.round);
+          if (pt.percentile < minVal) minVal = pt.percentile;
+          if (pt.percentile > maxVal) maxVal = pt.percentile;
+        }
       }
-    }
-    return {
-      id: college.branch_code,
-      label: `${shortenCollegeTitle(college.college)} (${college.branch_code})`,
-      color: COMPARE_COLORS[idx % COMPARE_COLORS.length] ?? "oklch(0.390 0.115 262)",
-      dashArray: COMPARE_DASHES[idx % COMPARE_DASHES.length],
-      marker: COMPARE_MARKERS[idx % COMPARE_MARKERS.length] ?? "circle",
-      points: pointsByRound,
-    };
-  });
+      return {
+        id: college.branch_code,
+        label: `${shortenCollegeTitle(college.college)} (${college.branch_code})`,
+        color: COMPARE_COLORS[idx % COMPARE_COLORS.length] ?? "oklch(0.390 0.115 262)",
+        dashArray: COMPARE_DASHES[idx % COMPARE_DASHES.length],
+        marker: COMPARE_MARKERS[idx % COMPARE_MARKERS.length] ?? "circle",
+        points: pointsByRound,
+      };
+    })
+    .filter((_, idx) => !trendQueries[idx]?.isError);
 
   const rounds = Array.from(roundsSet).sort((a, b) => a - b);
   const yDomain: [number, number] =
@@ -291,15 +274,26 @@ export function CompareDrawer({
 
             {isLoadingAny ? (
               <div className="h-[240px] w-full animate-pulse rounded-[6px] bg-recessed" aria-busy="true" />
-            ) : hasErrorAny ? (
+            ) : allFailed ? (
               <p role="alert" className="py-8 text-center text-[13.5px] text-danger">
-                Couldn&apos;t load cutoff history for one or more selected colleges right now.
+                Couldn&apos;t load cutoff history for the selected colleges right now.
               </p>
             ) : rounds.length === 0 ? (
-              <p className="py-8 text-center text-[13.5px] text-ink-secondary">
-                No overlapping CAP round records found for this year and seat level. Try switching
-                Admission Year or Seat Level above.
-              </p>
+              <div className="space-y-2 py-8 text-center">
+                <p className="text-[13.5px] text-ink-secondary">
+                  No overlapping CAP round records found for this year and seat level. Try switching
+                  Admission Year or Seat Level above.
+                </p>
+                {failedColleges.length > 0 && (
+                  <p role="alert" className="text-[12.5px] text-danger">
+                    Couldn&apos;t load cutoff history for{" "}
+                    <span className="font-semibold">
+                      {failedColleges.map((c) => shortenCollegeTitle(c.college)).join(", ")}
+                    </span>{" "}
+                    right now.
+                  </p>
+                )}
+              </div>
             ) : (
               <>
                 <CutoffLineChart
@@ -310,8 +304,18 @@ export function CompareDrawer({
                   referenceLabel="Your %ile"
                   ariaLabel="Side-by-side CAP round cutoff comparison chart"
                 />
+                {failedColleges.length > 0 && (
+                  <p role="alert" className="mt-2 text-[12.5px] text-danger">
+                    Couldn&apos;t load cutoff history for{" "}
+                    <span className="font-semibold">
+                      {failedColleges.map((c) => shortenCollegeTitle(c.college)).join(", ")}
+                    </span>{" "}
+                    right now.
+                  </p>
+                )}
                 {(() => {
                   const noDataColleges = colleges.filter((_, idx) => {
+                    if (trendQueries[idx]?.isError) return false;
                     const rawPoints = trendQueries[idx]?.data?.trends ?? [];
                     return !rawPoints.some(
                       (pt) =>

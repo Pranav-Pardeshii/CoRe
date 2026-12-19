@@ -256,6 +256,16 @@ describe("Shortlist guest mode, authenticated draft import & CSV export", () => 
     expect(csv).toContain('1,"0301224510","VJTI Mumbai","Computer Engineering"');
     expect(csv).toContain('2,"0600624610","\'=COEP Pune","Information Technology"');
 
+    const tabCsv = buildShortlistCsv([
+      {
+        id: 201,
+        branch_code: "0600624510",
+        college_name: "\t=CMD|' /C calc'!A0",
+        branch_name: "\rCOEP Branch",
+      },
+    ]);
+    expect(tabCsv).toContain(`1,"0600624510","'\t=CMD|' /C calc'!A0","'\rCOEP Branch"`);
+
     const text = buildShortlistPlainText(items);
     expect(text).toContain("1. [0301224510] VJTI Mumbai — Computer Engineering");
   });
@@ -692,5 +702,253 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     expect(screen.getByRole("option", { name: "Highest Max Cutoff" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Highest Min Cutoff" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Closest to My Score" })).toBeInTheDocument();
+  });
+
+  it("removes INVALID999 and retains VALID_AT_CAP in localStorage during bulk import", async () => {
+    window.localStorage.clear();
+    clearLocalShortlist();
+    addLocalShortlistItem({
+      college: "Invalid College",
+      branch: "Unknown Branch",
+      branch_code: "INVALID999",
+      min_cutoff: 50,
+      max_cutoff: 60,
+    });
+    addLocalShortlistItem({
+      college: "Valid At Cap College",
+      branch: "Computer Engineering",
+      branch_code: "VALID_AT_CAP",
+      min_cutoff: 90,
+      max_cutoff: 95,
+    });
+    setAuthSession({ token: "jwt-user", username: "aarav" });
+    window.history.replaceState(null, "", "/?view=shortlist");
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (url.includes("/catalog/filters")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              categories: ["GOPENS"],
+              branches: ["Computer Engineering"],
+              divisions: ["Pune Division"],
+              years: [2025],
+              levels: ["SL"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/recommender/")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ count: 0, eligible_colleges: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/saved-lists/bulk") && method === "POST") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              imported: 0,
+              skipped_duplicates: 0,
+              skipped_limit: 1,
+              invalid_codes: 1,
+              invalid_branch_codes: ["INVALID999"],
+              skipped_limit_branch_codes: ["VALID_AT_CAP"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/saved-lists/") && method === "GET") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ saved_list: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/choices saved locally on this device/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Import into account/i }));
+
+    await waitFor(() => {
+      expect(getLocalShortlist().map((item) => item.branch_code)).toEqual(["VALID_AT_CAP"]);
+    });
+
+    act(() => {
+      clearAuthSession();
+    });
+    clearLocalShortlist();
+  });
+
+  it("resets selectedLevel when switching TrendsSheet to another branchCode", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("branch_code=0600624510")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              branch_code: "0600624510",
+              count: 2,
+              trends: [
+                { year: 2025, round: 1, level: "SL", percentile: 99.81 },
+                { year: 2025, round: 1, level: "HU_HU", percentile: 99.11 },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            branch_code: "0301224510",
+            count: 2,
+            trends: [
+              { year: 2025, round: 1, level: "SL", percentile: 99.72 },
+              { year: 2025, round: 1, level: "HU_HU", percentile: 99.02 },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <TrendsSheet
+          college={{
+            college: "COEP Technological University",
+            branch: "Computer Engineering",
+            branch_code: "0600624510",
+            min_cutoff: 99.1,
+            max_cutoff: 99.8,
+          }}
+          submittedCategory="GOPENS"
+          submittedPercentile={99.5}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /HU_HU/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("tab", { name: /HU_HU/i }));
+    expect(screen.getByRole("tab", { name: /HU_HU/i })).toHaveAttribute("aria-selected", "true");
+
+    rerender(
+      <QueryClientProvider client={qc}>
+        <TrendsSheet
+          college={{
+            college: "VJTI Mumbai",
+            branch: "Computer Engineering",
+            branch_code: "0301224510",
+            min_cutoff: 99.0,
+            max_cutoff: 99.7,
+          }}
+          submittedCategory="GOPENS"
+          submittedPercentile={99.5}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /SL/i })).toHaveAttribute("aria-selected", "true");
+    });
+    expect(screen.getByRole("tab", { name: /HU_HU/i })).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("renders chart for successful colleges alongside an inline error notice on partial failure in CompareDrawer", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("branch_code=1600624510")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              branch_code: "1600624510",
+              count: 2,
+              trends: [
+                { year: 2025, round: 1, level: "SL", percentile: 99.85 },
+                { year: 2025, round: 2, level: "SL", percentile: 99.78 },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ detail: "Temporary error" }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <CompareDrawer
+          open
+          colleges={[
+            {
+              college: "COEP Technological University",
+              college_code: "16006",
+              branch: "Computer Engineering",
+              branch_code: "1600624510",
+              min_cutoff: 99.78,
+              max_cutoff: 99.85,
+            },
+            {
+              college: "VJTI Mumbai",
+              college_code: "03012",
+              branch: "Computer Engineering",
+              branch_code: "0301224510",
+              min_cutoff: 99.64,
+              max_cutoff: 99.72,
+            },
+          ]}
+          submittedCategory="GOPENS"
+          submittedPercentile={99.8}
+          onClose={vi.fn()}
+          onRemoveCollege={vi.fn()}
+          onToggleSave={vi.fn()}
+          getSavedMatch={() => null}
+          savingBranchCode={null}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("img", { name: /Side-by-side CAP round cutoff comparison chart/i }),
+      ).toBeInTheDocument();
+    });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/VJTI Mumbai/i);
   });
 });

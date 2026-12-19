@@ -172,9 +172,10 @@ export function addLocalShortlistItem(college: EligibleCollege): LocalShortlistI
   }
 
   const minId = current.reduce((lowest, item) => Math.min(lowest, item.id), 0);
+  const collegeCode = college.college_code?.trim() || branchCode.slice(0, 5);
   const nextItem: LocalShortlistItem = {
     id: minId < 0 ? minId - 1 : -1,
-    college_code: branchCode.slice(0, 5),
+    college_code: collegeCode,
     branch_code: branchCode,
     college_name: collegeName,
     branch_name: branchName,

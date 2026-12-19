@@ -128,4 +128,16 @@ describe("localShortlist storage engine", () => {
     expect(added.id).toBe(-1);
     expect(getLocalShortlist()).toHaveLength(1);
   });
+
+  it("prefers college.college_code over slicing branch_code", () => {
+    const added = addLocalShortlistItem({
+      college: "COEP Technological University",
+      college_code: "16006",
+      branch: "Computer Engineering",
+      branch_code: "0600624510",
+      min_cutoff: 99.5,
+      max_cutoff: 99.8,
+    });
+    expect(added.college_code).toBe("16006");
+  });
 });

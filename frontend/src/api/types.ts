@@ -82,4 +82,6 @@ export interface SavedListBulkCreateResponse {
   skipped_duplicates: number;
   skipped_limit: number;
   invalid_codes: number;
+  invalid_branch_codes?: string[];
+  skipped_limit_branch_codes?: string[];
 }

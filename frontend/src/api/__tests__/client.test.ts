@@ -104,12 +104,20 @@ describe("API client error & auth hygiene", () => {
     }
   });
 
-  it("clears auth session and React Query cache on 401 from authenticated endpoints", async () => {
+  it("removes only saved-list cache and preserves public caches on 401", async () => {
     setAuthSession({ token: "expired-jwt", username: "aarav" });
     queryClient.setQueryData(["saved-list", "aarav"], {
       saved_list: [{ id: 1, college_name: "COEP", branch_name: "CS" }],
     });
+    queryClient.setQueryData(["catalog-filters"], {
+      categories: ["GOPENS"],
+      branches: ["Computer Engineering"],
+      divisions: ["Pune Division"],
+      years: [2025],
+      levels: ["SL"],
+    });
     const clearSpy = vi.spyOn(queryClient, "clear");
+    const removeSpy = vi.spyOn(queryClient, "removeQueries");
 
     vi.stubGlobal(
       "fetch",
@@ -127,8 +135,10 @@ describe("API client error & auth hygiene", () => {
     });
 
     expect(getAuthSession()).toBeNull();
-    expect(clearSpy).toHaveBeenCalled();
+    expect(clearSpy).not.toHaveBeenCalled();
+    expect(removeSpy).toHaveBeenCalledWith({ queryKey: ["saved-list"] });
     expect(queryClient.getQueryData(["saved-list", "aarav"])).toBeUndefined();
+    expect(queryClient.getQueryData(["catalog-filters"])).toBeDefined();
     const banner = getSessionBanner();
     expect(banner).toBe("Your session timed out. Sign in again to view your saved list.");
     assertNoBannedJargon(banner ?? "");

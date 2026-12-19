@@ -224,23 +224,32 @@ export function useSavedShortlist() {
       });
       const serverCodes = new Set(
         (freshData?.saved_list ?? [])
-          .map((item) => item.branch_code?.trim())
+          .map((item) => item.branch_code?.trim().toUpperCase())
           .filter((c): c is string => Boolean(c)),
       );
 
-      // Remove from localStorage: items now on server OR invalid (not retryable)
-      // Keep ONLY items skipped due to cap (skippedLimit > 0 means last N items may remain)
+      const hasInvalidList = Array.isArray(result.invalid_branch_codes);
+      const hasSkippedLimitList = Array.isArray(result.skipped_limit_branch_codes);
+      const invalidCodeSet = new Set(
+        (result.invalid_branch_codes ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean),
+      );
+      const skippedLimitCodeSet = new Set(
+        (result.skipped_limit_branch_codes ?? [])
+          .map((c) => c.trim().toUpperCase())
+          .filter(Boolean),
+      );
+
+      // Remove from localStorage: items now on server OR explicitly flagged invalid.
+      // Keep items skipped due to cap (and fall back safely if an older server omits list fields).
       const codesToRemove: string[] = [];
-      let capRemaining = skippedLimit;
       for (const code of branchCodes) {
-        if (serverCodes.has(code)) {
-          // Successfully imported or was already there
+        const normalized = code.toUpperCase();
+        if (hasSkippedLimitList && skippedLimitCodeSet.has(normalized)) {
+          continue;
+        }
+        if (serverCodes.has(normalized)) {
           codesToRemove.push(code);
-        } else if (capRemaining > 0) {
-          // This item was skipped due to cap — keep it in localStorage
-          capRemaining -= 1;
-        } else {
-          // Invalid code — remove it (not retryable)
+        } else if (hasInvalidList && invalidCodeSet.has(normalized)) {
           codesToRemove.push(code);
         }
       }

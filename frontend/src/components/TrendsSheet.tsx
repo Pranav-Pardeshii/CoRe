@@ -121,13 +121,11 @@ export function TrendsSheet({
     [trendsQuery.data?.trends],
   );
 
-  const [selectedLevel, setSelectedLevel] = useState<string>("");
-
-  useEffect(() => {
-    if (grouped.levels.length > 0 && !grouped.levels.includes(selectedLevel)) {
-      setSelectedLevel(grouped.levels[0] ?? "");
-    }
-  }, [grouped.levels, selectedLevel]);
+  const [levelSelection, setLevelSelection] = useState<{ branchCode: string; level: string }>({
+    branchCode,
+    level: "",
+  });
+  const selectedLevel = levelSelection.branchCode === branchCode ? levelSelection.level : "";
 
   useEffect(() => {
     if (!college) return;
@@ -252,7 +250,7 @@ export function TrendsSheet({
                           type="button"
                           role="tab"
                           aria-selected={active}
-                          onClick={() => setSelectedLevel(level)}
+                          onClick={() => setLevelSelection({ branchCode, level })}
                           className={`min-h-[40px] rounded-[4px] border px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                             active
                               ? "border-accent bg-accent-tint text-accent"
