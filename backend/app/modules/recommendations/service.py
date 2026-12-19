@@ -32,8 +32,20 @@ class RecommendationsService:
         settings: Settings | None = None,
     ) -> RecommenderResponse:
         division = None if filters.division == "All" else filters.division
-        branch = None if filters.branch == "All" else filters.branch
-        category = None if filters.category == "All" else filters.category
+        if filters.categories:
+            categories = None if "All" in filters.categories else filters.categories
+            category = None
+        else:
+            categories = None
+            category = None if filters.category == "All" else filters.category
+
+        if filters.branches:
+            branches = None if "All" in filters.branches else filters.branches
+            branch = None
+        else:
+            branches = None
+            branch = None if filters.branch == "All" else filters.branch
+
         level = None if filters.level == "All" else filters.level
         institute_type = None if filters.institute_type == "All" else filters.institute_type
         limit = filters.page_size
@@ -47,6 +59,8 @@ class RecommendationsService:
                 category=category,
                 branch=branch,
                 division=division,
+                categories=categories,
+                branches=branches,
                 level=level,
                 search=filters.search,
                 institute_type=institute_type,

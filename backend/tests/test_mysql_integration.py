@@ -262,6 +262,36 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                         merit_rank=800,
                         percentile=Decimal("95.0000000"),
                     ),
+                    AdmissionCutoff(
+                        branch_code="0627124510",
+                        admission_year=2025,
+                        cap_round=1,
+                        level="SL",
+                        admission_stage="I",
+                        category="GOBCS",
+                        merit_rank=720,
+                        percentile=Decimal("98.1000000"),
+                    ),
+                    AdmissionCutoff(
+                        branch_code="0627124610",
+                        admission_year=2025,
+                        cap_round=1,
+                        level="SL",
+                        admission_stage="I",
+                        category="GOPENS",
+                        merit_rank=850,
+                        percentile=Decimal("97.9000000"),
+                    ),
+                    AdmissionCutoff(
+                        branch_code="0627124610",
+                        admission_year=2025,
+                        cap_round=1,
+                        level="SL",
+                        admission_stage="I",
+                        category="GOBCS",
+                        merit_rank=940,
+                        percentile=Decimal("97.4000000"),
+                    ),
                 ]
             )
             await session.commit()
@@ -470,6 +500,7 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             assert [r["branch_code"] for r in sort_min.json()["eligible_colleges"]] == [
                 "1600624510",
                 "0627124510",
+                "0627124610",
             ]
 
             sort_closest = await client.get(
@@ -486,6 +517,7 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             assert [r["branch_code"] for r in sort_closest.json()["eligible_colleges"]] == [
                 "0627124510",
                 "1600624510",
+                "0627124610",
             ]
 
             # Pagination page=2 returns empty list with accurate count
@@ -501,7 +533,7 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                 },
             )
             assert rec_page2.status_code == 200
-            assert rec_page2.json() == {"eligible_colleges": [], "count": 1}
+            assert rec_page2.json() == {"eligible_colleges": [], "count": 2}
 
             # Trends with multiple levels and optional level filter
             tr = await client.get(
@@ -519,10 +551,31 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
             assert tr_filtered.status_code == 200
             assert tr_filtered.json()["count"] == 1
 
+            # Multi-category & multi-branch IN (...) query returns unique branch_code rows
+            rec_multi = await client.get(
+                "/recommender/",
+                params=[
+                    ("percentile", "98.2"),
+                    ("category", "All"),
+                    ("categories", "GOPENS"),
+                    ("categories", "GOBCS"),
+                    ("branch", "All"),
+                    ("branches", "Computer Engineering"),
+                    ("branches", "Information Technology"),
+                    ("division", "Pune Division"),
+                ],
+            )
+            assert rec_multi.status_code == 200
+            multi_data = rec_multi.json()
+            multi_codes = [row["branch_code"] for row in multi_data["eligible_colleges"]]
+            assert len(multi_codes) == len(set(multi_codes)) == 2
+            assert set(multi_codes) == {"0627124510", "0627124610"}
+            assert multi_data["count"] == 2
+
             # Catalog filters endpoint
             cat_filters = await client.get("/catalog/filters")
             assert cat_filters.status_code == 200
-            assert cat_filters.json()["categories"] == ["GOPENS"]
+            assert cat_filters.json()["categories"] == ["GOBCS", "GOPENS"]
             assert cat_filters.json()["years"] == [2025, 2024, 2023]
             assert cat_filters.json()["institute_types"] == ["Government", "Autonomous", "Un-Aided"]
 

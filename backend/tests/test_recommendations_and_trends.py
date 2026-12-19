@@ -115,12 +115,108 @@ async def test_recommendations_service_maps_all_filters_and_pagination(
         category=None,
         branch="Computer Engineering",
         division=None,
+        categories=None,
+        branches=None,
         level="HU_HU",
         search="Pune",
         institute_type="Government",
         sort_by="min_cutoff_desc",
         limit=15,
         offset=15,
+        years=test_settings.RECOMMENDER_YEARS,
+    )
+
+
+async def test_recommender_multi_categories_and_branches_validation_and_sql(
+    test_settings: Settings,
+) -> None:
+    q = RecommenderQuery(
+        percentile=Decimal("96.4"),
+        category="GOPENS",
+        categories=[" GOBCH ", "", "GOBCS", "GOBCH"],
+        branch="All",
+        branches=["Computer Engineering", "  ", "Information Technology", "Computer Engineering"],
+        division="Pune Division",
+    )
+    assert q.categories == ["GOBCH", "GOBCS"]
+    assert q.branches == ["Computer Engineering", "Information Technology"]
+
+    blank_lists = RecommenderQuery(
+        percentile=Decimal("90"),
+        category="All",
+        categories=["", "   "],
+        branch="All",
+        branches=["  "],
+        division="All",
+    )
+    assert blank_lists.categories is None
+    assert blank_lists.branches is None
+
+    with pytest.raises(ValidationError, match="at most 10"):
+        RecommenderQuery(
+            percentile=Decimal("90"),
+            category="All",
+            categories=[f"CAT{i}" for i in range(11)],
+            branch="All",
+            division="All",
+        )
+
+    with pytest.raises(ValidationError, match="at most 10"):
+        RecommenderQuery(
+            percentile=Decimal("90"),
+            category="All",
+            branch="All",
+            branches=[f"Branch {i}" for i in range(11)],
+            division="All",
+        )
+
+    stmt = RecommendationsRepository._build_filtered_grouped_query(
+        years=[2025, 2024],
+        percentile=Decimal("96.4"),
+        category="GOPENS",
+        branch="Mechanical Engineering",
+        division="Pune Division",
+        categories=["GOBCH", "GOBCS"],
+        branches=["Computer Engineering", "Information Technology"],
+    )
+    compiled = str(stmt.compile(dialect=mysql.dialect()))
+    assert "branch_cutoff_summary.category IN" in compiled
+    assert "branches.branch_name IN" in compiled
+
+    all_stmt = RecommendationsRepository._build_filtered_grouped_query(
+        years=[2025, 2024],
+        percentile=Decimal("96.4"),
+        category="GOPENS",
+        branch="Mechanical Engineering",
+        division="All",
+        categories=["All", "GOBCH"],
+        branches=["All", "Computer Engineering"],
+    )
+    all_compiled = str(all_stmt.compile(dialect=mysql.dialect()))
+    assert "branch_cutoff_summary.category IN" not in all_compiled
+    assert "branch_cutoff_summary.category =" not in all_compiled
+    assert "branches.branch_name IN" not in all_compiled
+    assert "branches.branch_name =" not in all_compiled
+
+    repo = AsyncMock()
+    repo.find_eligible_colleges.return_value = ([], 0)
+    service = RecommendationsService(repository=repo)
+    session = AsyncMock()
+    await service.get_recommendations(session, q, settings=test_settings)
+    repo.find_eligible_colleges.assert_awaited_once_with(
+        session,
+        percentile=Decimal("96.4"),
+        category=None,
+        branch=None,
+        division="Pune Division",
+        categories=["GOBCH", "GOBCS"],
+        branches=["Computer Engineering", "Information Technology"],
+        level=None,
+        search=None,
+        institute_type=None,
+        sort_by="max_cutoff_desc",
+        limit=10,
+        offset=0,
         years=test_settings.RECOMMENDER_YEARS,
     )
 

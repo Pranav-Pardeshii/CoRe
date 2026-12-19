@@ -89,6 +89,8 @@ class RecommendationsRepository:
         category: str | None,
         branch: str | None,
         division: str | None,
+        categories: list[str] | None = None,
+        branches: list[str] | None = None,
         level: str | None = None,
         search: str | None = None,
         institute_type: str | None = None,
@@ -118,9 +120,13 @@ class RecommendationsRepository:
                 BranchCutoffSummary.admission_stage == "I",
             )
         )
-        if branch is not None:
+        if branches and "All" not in branches:
+            stmt = stmt.where(Branch.branch_name.in_(branches))
+        elif branch is not None and not branches:
             stmt = stmt.where(Branch.branch_name == branch)
-        if category is not None:
+        if categories and "All" not in categories:
+            stmt = stmt.where(BranchCutoffSummary.category.in_(categories))
+        elif category is not None and not categories:
             stmt = stmt.where(BranchCutoffSummary.category == category)
         if level is not None:
             stmt = stmt.where(BranchCutoffSummary.level == level)
@@ -155,6 +161,8 @@ class RecommendationsRepository:
         category: str | None,
         branch: str | None,
         division: str | None,
+        categories: list[str] | None = None,
+        branches: list[str] | None = None,
         level: str | None = None,
         search: str | None = None,
         institute_type: str | None = None,
@@ -173,6 +181,8 @@ class RecommendationsRepository:
             category=category,
             branch=branch,
             division=division,
+            categories=categories,
+            branches=branches,
             level=level,
             search=search,
             institute_type=institute_type,

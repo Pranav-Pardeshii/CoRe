@@ -9,12 +9,39 @@ RecommenderSortBy = Literal["max_cutoff_desc", "min_cutoff_desc", "closest_match
 ALLOWED_SEAT_LEVELS: tuple[str, ...] = ("SL", "HU_HU", "HU_OHU", "OHU_HU", "OHU_OHU")
 
 
+MAX_MULTI_FILTER_ITEMS = 10
+
+
+def _normalize_multi_filter(value: list[str] | None, *, field_name: str) -> list[str] | None:
+    """Strip blanks, deduplicate preserving order, and cap multi-value filter lists at 10."""
+    if value is None:
+        return None
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        cleaned = item.strip()
+        if not cleaned:
+            continue
+        if len(cleaned) > 200:
+            raise ValueError(f"Each value in {field_name} must be at most 200 characters.")
+        if cleaned not in seen:
+            seen.add(cleaned)
+            deduped.append(cleaned)
+    if not deduped:
+        return None
+    if len(deduped) > MAX_MULTI_FILTER_ITEMS:
+        raise ValueError(f"{field_name} accepts at most {MAX_MULTI_FILTER_ITEMS} values.")
+    return deduped
+
+
 class RecommenderQuery(BaseModel):
     """Query parameters for college recommendations."""
 
     percentile: Decimal = Field(ge=Decimal("0"), le=Decimal("100"))
     category: str
+    categories: list[str] | None = None
     branch: str
+    branches: list[str] | None = None
     division: str
     level: str = Field(default="All", max_length=20)
     search: str | None = Field(default=None, max_length=100)
@@ -22,6 +49,16 @@ class RecommenderQuery(BaseModel):
     sort_by: RecommenderSortBy = "max_cutoff_desc"
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=10, ge=5, le=30)
+
+    @field_validator("categories", mode="after")
+    @classmethod
+    def normalize_categories(cls, value: list[str] | None) -> list[str] | None:
+        return _normalize_multi_filter(value, field_name="categories")
+
+    @field_validator("branches", mode="after")
+    @classmethod
+    def normalize_branches(cls, value: list[str] | None) -> list[str] | None:
+        return _normalize_multi_filter(value, field_name="branches")
 
     @field_validator("percentile", mode="after")
     @classmethod
