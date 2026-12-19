@@ -71,31 +71,41 @@ def prepare_records(
     list[tuple[str, str, str]],
     list[tuple[str, int, int, str, str, str, int, Decimal]],
 ]:
-    """Build deduplicated college/branch tuples and cutoff tuples from validated rows."""
-    colleges: dict[str, tuple[str, str, str, str]] = {}
-    branches: dict[str, tuple[str, str, str]] = {}
+    """Build deduplicated college/branch tuples (from latest year/round) and cutoff tuples."""
+    colleges: dict[str, tuple[tuple[int, int], tuple[str, str, str, str]]] = {}
+    branches: dict[str, tuple[tuple[int, int], tuple[str, str, str]]] = {}
     cutoffs: list[tuple[str, int, int, str, str, str, int, Decimal]] = []
 
     for row in rows:
         college_code = row["college_code"].strip()
-        if college_code not in colleges:
-            colleges[college_code] = (
-                college_code,
-                row["college_name"].strip(),
-                row["status"].strip(),
-                row["division"].strip(),
-            )
-
         branch_code = row["branch_code"].strip()
-        if branch_code not in branches:
-            branches[branch_code] = (
-                branch_code,
-                row["branch_name"].strip(),
-                college_code,
-            )
-
         year_val = int((row.get("admission_year") or row["year"]).strip())
         round_val = int((row.get("cap_round") or row["round"]).strip())
+        freshness_key = (year_val, round_val)
+
+        existing_college = colleges.get(college_code)
+        if existing_college is None or freshness_key > existing_college[0]:
+            colleges[college_code] = (
+                freshness_key,
+                (
+                    college_code,
+                    row["college_name"].strip(),
+                    row["status"].strip(),
+                    row["division"].strip(),
+                ),
+            )
+
+        existing_branch = branches.get(branch_code)
+        if existing_branch is None or freshness_key > existing_branch[0]:
+            branches[branch_code] = (
+                freshness_key,
+                (
+                    branch_code,
+                    row["branch_name"].strip(),
+                    college_code,
+                ),
+            )
+
         stage_val = (row.get("admission_stage") or row["stage"]).strip()
         rank_val = int((row.get("merit_rank") or row["rank"]).strip())
 
@@ -112,7 +122,11 @@ def prepare_records(
             )
         )
 
-    return list(colleges.values()), list(branches.values()), cutoffs
+    return (
+        [record for _key, record in colleges.values()],
+        [record for _key, record in branches.values()],
+        cutoffs,
+    )
 
 
 def verify_alembic_tables(cursor: Any) -> None:
@@ -141,6 +155,19 @@ def _execute_chunked_upsert(
         connection.commit()
         logger.info("Upserted %s batch %d (%d rows)", label, batch_num, len(batch))
     logger.info("Completed %s upsert: %d total records processed", label, total)
+
+
+def _analyze_tables(cursor: Any) -> None:
+    """Refresh optimizer statistics after a successful load; warn if lacking privilege."""
+    try:
+        cursor.execute("ANALYZE TABLE colleges, branches, admission_cutoffs")
+        cursor.fetchall()
+        logger.info("Completed ANALYZE TABLE on colleges, branches, admission_cutoffs")
+    except mysql.connector.Error as exc:
+        logger.warning(
+            "Skipping ANALYZE TABLE due to database error (possibly missing privilege): %s",
+            exc,
+        )
 
 
 def _log_table_counts(cursor: Any) -> dict[str, int]:
@@ -206,6 +233,7 @@ def load_csv_to_db(
         _execute_chunked_upsert(
             cursor, connection, UPSERT_CUTOFFS_SQL, cutoffs, batch_size, "admission_cutoffs"
         )
+        _analyze_tables(cursor)
         return _log_table_counts(cursor)
     except Exception:
         connection.rollback()

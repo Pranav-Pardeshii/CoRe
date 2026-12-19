@@ -295,3 +295,74 @@ def test_parse_pages_supports_2026_orphan_codes_and_skips_all_india_sections() -
         ("0627124510", "SL", "ORPHANN", "90210"),
         ("0627124510", "SL", "TFWS", "1200"),
     ]
+
+
+def test_align_preserves_rightmost_column_when_leftmost_column_is_blank() -> None:
+    """Blank leftmost columns must not cause rightmost values to shift left."""
+    page_lines = [
+        "06271 - Pune Institute of Computer Technology",
+        "0627124510 - Computer Engineering",
+        "Status: Un-Aided",
+        "State Level",
+        "Stage    GOPENS     GSCS       GOBCS      TFWS",
+        "I                                         1200",
+        "                                          (99.40)",
+    ]
+
+    rows = parse_pages([page_lines], year=2025, round_num=1)
+    assert len(rows) == 1
+    assert rows[0]["category"] == "TFWS"
+    assert rows[0]["rank"] == "1200"
+    assert rows[0]["percentile"] == "99.40"
+
+
+def test_wrapped_header_merges_numeric_suffix_and_ignores_value_lines() -> None:
+    """Numeric category suffixes like 1S merge cleanly while value lines are rejected."""
+    page_lines = [
+        "06271 - Pune Institute of Computer Technology",
+        "0627124510 - Computer Engineering",
+        "Status: Un-Aided",
+        "State Level",
+        "Stage    GOPENS     DEFRNT     PWDRNT",
+        "                      1S         2S",
+        "I        500        4500       5600",
+        "         (99.80)    (96.50)    (95.20)",
+    ]
+
+    rows = parse_pages([page_lines], year=2025, round_num=1)
+    assert [(r["category"], r["rank"], r["percentile"]) for r in rows] == [
+        ("GOPENS", "500", "99.80"),
+        ("DEFRNT1S", "4500", "96.50"),
+        ("PWDRNT2S", "5600", "95.20"),
+    ]
+
+
+def test_new_college_header_resets_previous_status_level_and_branch() -> None:
+    """State from a previous college must never bleed into the next college header."""
+    page_lines = [
+        "06271 - First College",
+        "0627124510 - Computer Engineering",
+        "Status: Government Autonomous",
+        "State Level",
+        "Stage    GOPENS",
+        "I        100",
+        "         (99.90)",
+        "06272 - Second College",
+        "0627224510 - Information Technology",
+        "State Level",
+        "Stage    GOPENS",
+        "I        200",
+        "         (99.50)",
+        "06273 - Third College",
+        "Stage    GOPENS",
+        "I        300",
+        "         (99.10)",
+    ]
+
+    rows = parse_pages([page_lines], year=2025, round_num=1)
+    # Second college has no Status line so status must be empty (not Government Autonomous).
+    # Third college has no Level/Branch lines so its Stage block must NOT emit rows under old state.
+    assert [(r["college_code"], r["branch_code"], r["status"], r["level"]) for r in rows] == [
+        ("06271", "0627124510", "Government Autonomous", "SL"),
+        ("06272", "0627224510", "", "SL"),
+    ]

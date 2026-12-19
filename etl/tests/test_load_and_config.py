@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import mysql.connector
 import pytest
 from etl.cli import main as cli_main
 from etl.config import DatabaseConfig, load_db_config
@@ -159,3 +160,100 @@ def test_cli_validate_and_dry_run_load(tmp_path: Path) -> None:
     bad_rows[0]["category"] = "EWSS"
     write_flat_csv(bad_rows, bad_csv)
     assert cli_main(["validate", "--csv-path", str(bad_csv)]) == 1
+
+
+def test_prepare_records_prefers_latest_year_and_round_metadata() -> None:
+    """College and branch metadata come from the latest (year, round) row regardless of order."""
+    rows = [
+        {
+            "college_code": "06271",
+            "college_name": "Old College Name",
+            "branch_code": "0627124510",
+            "branch_name": "Old Branch Name",
+            "status": "Un-Aided",
+            "division": "Old Division",
+            "year": "2022",
+            "round": "1",
+            "level": "SL",
+            "stage": "I",
+            "category": "GOPENS",
+            "rank": "500",
+            "percentile": "98.00",
+        },
+        {
+            "college_code": "06271",
+            "college_name": "Updated Autonomous College",
+            "branch_code": "0627124510",
+            "branch_name": "Computer Engineering",
+            "status": "Un-Aided Autonomous",
+            "division": "Pune Division",
+            "year": "2025",
+            "round": "2",
+            "level": "SL",
+            "stage": "I",
+            "category": "GOPENS",
+            "rank": "400",
+            "percentile": "99.50",
+        },
+        {
+            "college_code": "06271",
+            "college_name": "Intermediate College Name",
+            "branch_code": "0627124510",
+            "branch_name": "Intermediate Branch",
+            "status": "Un-Aided",
+            "division": "Pune Division",
+            "year": "2025",
+            "round": "1",
+            "level": "SL",
+            "stage": "I",
+            "category": "GOPENS",
+            "rank": "450",
+            "percentile": "99.10",
+        },
+    ]
+
+    colleges, branches, cutoffs = prepare_records(rows)
+    assert colleges == [
+        ("06271", "Updated Autonomous College", "Un-Aided Autonomous", "Pune Division")
+    ]
+    assert branches == [("0627124510", "Computer Engineering", "06271")]
+    assert len(cutoffs) == 3
+
+
+def test_load_runs_analyze_table_and_warns_on_privilege_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """load_csv_to_db runs ANALYZE TABLE after upserts and warns cleanly if denied."""
+    csv_path = tmp_path / "cutoffs.csv"
+    write_flat_csv(_make_rows(1), csv_path)
+
+    mock_cursor = MagicMock()
+    mock_cursor.fetchall.return_value = [
+        ("alembic_version",),
+        ("colleges",),
+        ("branches",),
+        ("admission_cutoffs",),
+    ]
+    mock_cursor.fetchone.side_effect = [(1,), (1,), (1,)]
+    mock_conn = MagicMock()
+    mock_conn.cursor.return_value = mock_cursor
+    monkeypatch.setattr("etl.load.mysql.connector.connect", lambda **_kw: mock_conn)
+
+    cfg = DatabaseConfig(user="u", password="p", database="core", host="127.0.0.1")
+    load_csv_to_db(csv_path, db_config=cfg)
+    executed_sql = [call.args[0] for call in mock_cursor.execute.call_args_list]
+    assert "ANALYZE TABLE colleges, branches, admission_cutoffs" in executed_sql
+
+    # Simulate missing privilege on ANALYZE TABLE — load must still succeed with a warning.
+    def execute_side_effect(sql: str, *_args: object) -> None:
+        if sql.startswith("ANALYZE TABLE"):
+            raise mysql.connector.Error("ANALYZE command denied")
+
+    mock_cursor.execute.side_effect = execute_side_effect
+    mock_cursor.fetchone.side_effect = [(1,), (1,), (1,)]
+    with caplog.at_level("WARNING"):
+        counts = load_csv_to_db(csv_path, db_config=cfg)
+    assert counts == {"colleges": 1, "branches": 1, "admission_cutoffs": 1}
+    assert any("ANALYZE TABLE" in rec.message for rec in caplog.records)

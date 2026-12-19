@@ -231,22 +231,29 @@ def align(
     values: list[tuple[int, str]],
     tolerance: int = 18,
 ) -> dict[str, str]:
-    """Align extracted rank/percentile tokens to category header columns."""
+    """Align extracted rank/percentile tokens to header columns using 1-to-1 absolute positions."""
     if not categories or not values:
         return {}
-    cat0 = categories[0][0]
-    val0 = values[0][0]
+
+    candidates: list[tuple[float, int, int, int]] = []
+    for cat_idx, (cx, name) in enumerate(categories):
+        cat_center = cx + len(name) / 2.0
+        for val_idx, (vx, val) in enumerate(values):
+            val_center = vx + len(val) / 2.0
+            dist = abs(val_center - cat_center)
+            if dist <= tolerance:
+                candidates.append((dist, abs(vx - cx), cat_idx, val_idx))
+
+    candidates.sort()
     result: dict[str, str] = {}
-    for cx, name in categories:
-        best_val: str | None = None
-        best_dist = float("inf")
-        for vx, val in values:
-            dist = abs((vx - val0) - (cx - cat0))
-            if dist < best_dist:
-                best_dist = dist
-                best_val = val
-        if best_val is not None and best_dist <= tolerance:
-            result[name] = best_val
+    used_cats: set[int] = set()
+    used_vals: set[int] = set()
+    for _dist, _start_dist, cat_idx, val_idx in candidates:
+        if cat_idx in used_cats or val_idx in used_vals:
+            continue
+        used_cats.add(cat_idx)
+        used_vals.add(val_idx)
+        result[categories[cat_idx][1]] = values[val_idx][1]
     return result
 
 
@@ -268,6 +275,23 @@ def _matches_level(line: str) -> str | None:
 
 def _matches_ignored_level_section(line: str) -> bool:
     return any(section in line for section in IGNORED_LEVEL_SECTIONS)
+
+
+def _is_wrapped_header_line(
+    line: str,
+    stripped: str,
+    *,
+    college_match: re.Match[str] | None,
+    branch_match: re.Match[str] | None,
+    stage_match: re.Match[str] | None,
+) -> bool:
+    """Return True if *line* contains wrapped category suffixes (e.g. 'S', '1S', '2S')."""
+    if not stripped or stage_match or college_match or branch_match:
+        return False
+    if "(" in line or not re.match(r"^\s+[A-Z0-9]", line):
+        return False
+    tokens = stripped.split()
+    return all(not tok.isdigit() and bool(re.fullmatch(r"[A-Z0-9]+", tok)) for tok in tokens)
 
 
 def parse_pages(pages: list[list[str]], year: int, round_num: int) -> list[dict[str, object]]:
@@ -323,6 +347,14 @@ def parse_pages(pages: list[list[str]], year: int, round_num: int) -> list[dict[
             if college_match:
                 college_code = college_match.group(1).zfill(5)
                 college_name = normalize_name(college_match.group(2))
+                branch_code = ""
+                branch_name = ""
+                status = ""
+                level = ""
+                categories = []
+                p_stage = ""
+                p_ranks = {}
+                reading_branch_name = False
                 state = "waiting_header"
                 continue
 
@@ -372,12 +404,12 @@ def parse_pages(pages: list[list[str]], year: int, round_num: int) -> list[dict[
                 p_ranks = {}
                 continue
 
-            if (
-                state == "have_header"
-                and stripped
-                and not stage_match
-                and re.match(r"^\s+[A-Z]", line)
-                and not re.search(r"\d", line)
+            if state == "have_header" and _is_wrapped_header_line(
+                line,
+                stripped,
+                college_match=college_match,
+                branch_match=branch_match,
+                stage_match=stage_match,
             ):
                 categories = merge_wrapped_header_line(categories, line)
                 continue
