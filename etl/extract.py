@@ -244,6 +244,8 @@ def align(
             if dist <= tolerance:
                 candidates.append((dist, abs(vx - cx), cat_idx, val_idx))
 
+    # Sort globally by center distance so narrow headers (e.g. 'EWS') paired with wide
+    # 7-decimal percentiles (e.g. '(99.1234567)') keep exact 1-to-1 assignments.
     candidates.sort()
     result: dict[str, str] = {}
     used_cats: set[int] = set()

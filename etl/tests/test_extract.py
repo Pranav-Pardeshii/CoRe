@@ -366,3 +366,22 @@ def test_new_college_header_resets_previous_status_level_and_branch() -> None:
         ("06271", "0627124510", "Government Autonomous", "SL"),
         ("06272", "0627224510", "", "SL"),
     ]
+
+
+def test_align_narrow_header_with_wide_percentile_and_adjacent_column() -> None:
+    """Narrow headers (EWS) paired with 12-char percentiles stay aligned beside adjacent columns."""
+    page_lines = [
+        "06271 - Pune Institute of Computer Technology",
+        "0627124510 - Computer Engineering",
+        "Status: Un-Aided",
+        "State Level",
+        "Stage    EWS          ORPHAN",
+        "I        12345        67890",
+        "         (99.1234567) (92.3456789)",
+    ]
+
+    rows = parse_pages([page_lines], year=2025, round_num=1)
+    assert [(r["category"], r["rank"], r["percentile"]) for r in rows] == [
+        ("EWS", "12345", "99.1234567"),
+        ("ORPHAN", "67890", "92.3456789"),
+    ]

@@ -10,7 +10,13 @@ import mysql.connector
 import pytest
 from etl.cli import main as cli_main
 from etl.config import DatabaseConfig, load_db_config
-from etl.load import UPSERT_CUTOFFS_SQL, load_csv_to_db, prepare_records
+from etl.load import (
+    REBUILD_SUMMARY_DELETE_SQL,
+    REBUILD_SUMMARY_INSERT_SQL,
+    UPSERT_CUTOFFS_SQL,
+    load_csv_to_db,
+    prepare_records,
+)
 from etl.transform import write_flat_csv
 
 
@@ -97,8 +103,9 @@ def test_load_chunks_executemany_and_logs_counts(
         ("colleges",),
         ("branches",),
         ("admission_cutoffs",),
+        ("branch_cutoff_summary",),
     ]
-    mock_cursor.fetchone.side_effect = [(1,), (1,), (5,)]
+    mock_cursor.fetchone.side_effect = [(1,), (1,), (5,), (1,)]
 
     mock_conn = MagicMock()
     mock_conn.cursor.return_value = mock_cursor
@@ -108,14 +115,22 @@ def test_load_chunks_executemany_and_logs_counts(
     cfg = DatabaseConfig(user="u", password="p", database="core", host="127.0.0.1")
     counts = load_csv_to_db(csv_path, db_config=cfg, batch_size=2)
 
-    assert counts == {"colleges": 1, "branches": 1, "admission_cutoffs": 5}
+    assert counts == {
+        "colleges": 1,
+        "branches": 1,
+        "admission_cutoffs": 5,
+        "branch_cutoff_summary": 1,
+    }
     cutoff_calls = [
         call
         for call in mock_cursor.executemany.call_args_list
         if call.args[0] == UPSERT_CUTOFFS_SQL
     ]
     assert [len(call.args[1]) for call in cutoff_calls] == [2, 2, 1]
-    assert mock_conn.commit.call_count == 5  # 1 colleges + 1 branches + 3 cutoffs
+    assert mock_conn.commit.call_count == 6  # 1 colleges + 1 branches + 3 cutoffs + 1 summary
+    executed_sql = [call.args[0] for call in mock_cursor.execute.call_args_list]
+    assert REBUILD_SUMMARY_DELETE_SQL in executed_sql
+    assert REBUILD_SUMMARY_INSERT_SQL in executed_sql
     assert "VALUES(percentile)" in UPSERT_CUTOFFS_SQL
 
 
@@ -235,8 +250,9 @@ def test_load_runs_analyze_table_and_warns_on_privilege_error(
         ("colleges",),
         ("branches",),
         ("admission_cutoffs",),
+        ("branch_cutoff_summary",),
     ]
-    mock_cursor.fetchone.side_effect = [(1,), (1,), (1,)]
+    mock_cursor.fetchone.side_effect = [(1,), (1,), (1,), (1,)]
     mock_conn = MagicMock()
     mock_conn.cursor.return_value = mock_cursor
     monkeypatch.setattr("etl.load.mysql.connector.connect", lambda **_kw: mock_conn)
@@ -244,7 +260,9 @@ def test_load_runs_analyze_table_and_warns_on_privilege_error(
     cfg = DatabaseConfig(user="u", password="p", database="core", host="127.0.0.1")
     load_csv_to_db(csv_path, db_config=cfg)
     executed_sql = [call.args[0] for call in mock_cursor.execute.call_args_list]
-    assert "ANALYZE TABLE colleges, branches, admission_cutoffs" in executed_sql
+    assert (
+        "ANALYZE TABLE colleges, branches, admission_cutoffs, branch_cutoff_summary" in executed_sql
+    )
 
     # Simulate missing privilege on ANALYZE TABLE — load must still succeed with a warning.
     def execute_side_effect(sql: str, *_args: object) -> None:
@@ -252,8 +270,56 @@ def test_load_runs_analyze_table_and_warns_on_privilege_error(
             raise mysql.connector.Error("ANALYZE command denied")
 
     mock_cursor.execute.side_effect = execute_side_effect
-    mock_cursor.fetchone.side_effect = [(1,), (1,), (1,)]
+    mock_cursor.fetchone.side_effect = [(1,), (1,), (1,), (1,)]
     with caplog.at_level("WARNING"):
         counts = load_csv_to_db(csv_path, db_config=cfg)
-    assert counts == {"colleges": 1, "branches": 1, "admission_cutoffs": 1}
+    assert counts == {
+        "colleges": 1,
+        "branches": 1,
+        "admission_cutoffs": 1,
+        "branch_cutoff_summary": 1,
+    }
     assert any("ANALYZE TABLE" in rec.message for rec in caplog.records)
+
+
+def test_prepare_records_breaks_same_round_status_conflict_deterministically(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Conflicting same-(year, round) statuses prefer 'Autonomous' and log a warning."""
+    base_a = {
+        "college_code": "02508",
+        "college_name": "Gramin Technical Campus",
+        "branch_code": "0250819110",
+        "branch_name": "Civil Engineering",
+        "status": "Un-Aided Home University : Swami Ramanand Teerth Marathwada University, Nanded",
+        "division": "Aurangabad Division",
+        "year": "2026",
+        "round": "4",
+        "level": "SL",
+        "stage": "I",
+        "category": "GOPENS",
+        "rank": "50000",
+        "percentile": "70.00",
+    }
+    base_b = {
+        **base_a,
+        "branch_code": "0250824510",
+        "branch_name": "Computer Engineering",
+        "status": "Un-Aided Home University : Autonomous Institute",
+    }
+
+    with caplog.at_level("WARNING", logger="etl.load"):
+        colleges_ab, _, _ = prepare_records([base_a, base_b])
+        colleges_ba, _, _ = prepare_records([base_b, base_a])
+
+    assert colleges_ab == colleges_ba
+    assert colleges_ab[0][2] == "Un-Aided Home University : Autonomous Institute"
+    assert any("Conflicting status for college 02508" in rec.message for rec in caplog.records)
+
+    # Non-autonomous conflicts fall back to deterministic lexicographical order.
+    non_auto_a = {**base_a, "status": "Un-Aided B"}
+    non_auto_b = {**base_b, "status": "Un-Aided A"}
+    c1, _, _ = prepare_records([non_auto_a, non_auto_b])
+    c2, _, _ = prepare_records([non_auto_b, non_auto_a])
+    assert c1 == c2
+    assert c1[0][2] == "Un-Aided A"
