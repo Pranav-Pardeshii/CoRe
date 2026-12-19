@@ -1,3 +1,5 @@
+> Reference only for UI/CSS tasks — do not auto-load for backend/ETL changes.
+
 # DESIGN.md — CoRe Frontend Design System & Architecture
 
 > **Aesthetic Thesis:** *Warm Editorial Precision* — a Swiss-Indian academic reference ledger crossed with a crisp modern examination gazette. Built for anxious Class 12 families on 4G Android phones and desktop side-by-side reviews.

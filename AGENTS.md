@@ -23,6 +23,18 @@ CoRe uses a feature-first modular monolith under `backend/app/`:
    - Frontend (`frontend/` React 19 + Vite + TypeScript): Run `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` before finishing changes.
    - Integration tests require `CORE_TEST_DATABASE_URL` pointing to an isolated test MySQL database (database name must be `core_test` or end with `_test`, never production).
 6. **PowerShell**: Use Windows PowerShell-compatible commands in docs and scripts.
+7. **Documentation hygiene**: Do not create new `docs/*.md` files; FastAPI `/docs` (in non-production) is the API contract. Keep only `AGENTS.md`, `README.md`, `docs/DECISIONS.md`, `docs/BENCHMARKS.md`, `docs/DEPLOYMENT.md`, and `frontend/DESIGN.md` (UI/CSS reference only).
+
+### Banned User-Facing Copy Jargon
+Never expose technical stack names, internal infrastructure, or raw HTTP codes in frontend UI strings, tooltips, banners, or error messages:
+- `FastAPI`, `API`, `backend`, `server`, `MySQL`, `database`, `SQL`, `JSON`
+- `JWT`, `token`, `endpoint`, `ECS`, `AWS`
+- Raw HTTP status codes (`401`, `404`, `500`, `502`, `503`)
+
+### Verification & Integration Test Safety Commands
+- Python lint, format, typecheck, unit tests: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run pytest -v -m "not integration"`
+- Python integration tests (isolated loopback test DB only): set `$env:CORE_TEST_DATABASE_URL="mysql+asyncmy://root@127.0.0.1:13306/core_test"` and `$env:CORE_TEST_ALLOW_DESTRUCTIVE="1"`, then run `uv run pytest -v` (optional `$env:CORE_TEST_ALLOWED_HOSTS` for CI allowlisted hosts)
+- Frontend checks (`Set-Location frontend`): `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`
 
 ### Large Dataset Handling
 - Never read entire CSV, JSONL, or other large data files into context.

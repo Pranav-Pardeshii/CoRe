@@ -104,3 +104,23 @@ $env:BENCH_DB_PASS = "testpass"
 $env:BENCH_DB_NAME = "core_bench"
 uv run --group etl python scripts/benchmark_db_and_api.py
 ```
+
+---
+
+## PR #2 — `branch_cutoff_summary` Benchmark (`2022–2026`, `377,999` Raw Rows)
+
+Measured directly against a disposable local Docker `mysql:8.0` container (`core_bench`) migrated to `0006_branch_cutoff_summary` and loaded read-only from `d:\CoRe\cutoffs_flat.csv` (`load_time_s = 25.36 s`, `colleges = 404`, `branches = 2,548`, `admission_cutoffs = 377,999`, `branch_cutoff_summary = 197,286`, active Stage I years `[2026, 2025]`). Each query ran 1 warmup plus 15 timed executions:
+
+| Query Scenario | Old `0005` (`admission_cutoffs`) | New `0006` (`branch_cutoff_summary`) | Speedup / Parity |
+|---|---:|---:|---|
+| **Q1:** `category='GOPENS'`, `admission_stage='I'`, `years=[2026,2025]`, `percentile <= 95.0` (`total=857`) | `p50: 57.26 ms` / `p95: 63.82 ms` | **`p50: 17.24 ms` / `p95: 19.65 ms`** | **3.3× / 3.2× faster** (exact top-10 `branch_code` parity) |
+| **Q2:** `category='All'`, `admission_stage='I'`, `years=[2026,2025]`, `percentile <= 95.0` (`total=2,369`) | `p50: 1,316.72 ms` / `p95: 1,488.76 ms` | **`p50: 584.40 ms` / `p95: 660.02 ms`** | **2.3× / 2.3× faster** (exact top-10 `branch_code` parity) |
+
+`/catalog/filters` scoping (active Stage I `[2026, 2025]` vs full table):
+- `categories`: `99` → **`96`**
+- `branches`: `126` → **`113`**
+- `levels`: **`5`** (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`)
+
+### Why the Old `0005` Q2 Indexed Scan Was Slower Than Unindexed & Why `584 ms` Is Acceptable on `db.t4g.micro`
+- In the earlier `277,424`-row `0005` baseline above, Q2 (`category='All'`) ran slower with an index (`1,324.59 ms`–`1,448.73 ms`) than an unindexed full scan (`1,202.03 ms`–`1,265.38 ms`) because MySQL chose the `ix_admission_cutoffs_recommender` covering index whose leading key `(admission_stage, category, ...)` forced scanning across all categories rather than filtering tightly on `(admission_stage, admission_year)`.
+- Aggregating into `branch_cutoff_summary` shrinks the scanned rows by nearly half (`377,999` → `197,286`) and removes per-round rows from the hot path, cutting worst-case wildcard Q2 latency to **`584.40 ms` p50 (`660.02 ms` p95)**. Combined with the `/*+ MAX_EXECUTION_TIME(3000) */` MySQL hint (mapped to HTTP `503` on errno `3024`) and defaulting the UI to `GOPENS` (`17.24 ms`), worst-case wildcard queries cannot exhaust the 5-connection pool on `db.t4g.micro`.

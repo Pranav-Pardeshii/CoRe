@@ -99,6 +99,13 @@ uv run --group etl python -m etl load --csv-path cutoffs_flat.csv
 
 On Linux/macOS, `uv run alembic -c backend/alembic.ini upgrade head` works directly without changing the event loop policy.
 
+### Fresh RDS Initialization Runbook (5 Steps)
+1. Provision RDS MySQL 8.0 (`db.t4g.micro`, database `core`, TLS bundle `backend/global-bundle.pem`) and allow temporary setup access in `core-rds-sg`.
+2. Export `CORE_DB_HOST`, `CORE_DB_PORT`, `CORE_DB_NAME`, `CORE_DB_USER`, `CORE_DB_PASS`, and `CORE_DB_SSL_CA` (never run `alembic stamp` on an empty DB).
+3. Run `uv run alembic -c backend/alembic.ini upgrade head` (creates schema through `0006_branch_cutoff_summary` and backfills summary).
+4. Load cutoffs and rebuild summary atomically: `uv run --group etl python -m etl load --csv-path cutoffs_flat.csv` (runs `ANALYZE TABLE` afterward).
+5. Smoke-test `/health/live`, `/health/ready`, `/catalog/filters`, and `/recommender/?percentile=95&category=GOPENS&branch=All&division=All`, then remove temporary setup IP rules from `core-rds-sg`.
+
 ---
 
 ## Amazon ECS Express Mode (Backend) Configuration
