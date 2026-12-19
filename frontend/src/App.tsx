@@ -113,6 +113,7 @@ export function App() {
       filters.category,
       filters.branch,
       filters.division,
+      filters.level,
       filters.search,
       filters.instituteType,
       filters.sortBy,
@@ -126,6 +127,7 @@ export function App() {
           category: filters.category,
           branch: filters.branch,
           division: filters.division,
+          level: filters.level,
           search: filters.search,
           institute_type: filters.instituteType,
           sort_by: filters.sortBy,
@@ -306,6 +308,7 @@ export function App() {
                   ...prev,
                   branch: "All",
                   division: "All",
+                  level: "All",
                   instituteType: "All",
                   search: "",
                   page: 1,
@@ -401,6 +404,7 @@ export function App() {
       <TrendsSheet
         college={trendsCollege}
         submittedCategory={filters.category}
+        submittedLevel={filters.level}
         submittedPercentile={filters.percentile}
         onClose={() => setTrendsCollege(null)}
       />
@@ -409,6 +413,7 @@ export function App() {
         open={compareDrawerOpen}
         colleges={comparedColleges}
         submittedCategory={filters.category}
+        submittedLevel={filters.level}
         submittedPercentile={filters.percentile}
         onClose={() => setCompareDrawerOpen(false)}
         onRemoveCollege={handleRemoveCompared}

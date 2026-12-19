@@ -210,6 +210,7 @@ export function fetchRecommendations(
       category: params.category,
       branch: params.branch,
       division: params.division,
+      level: params.level && params.level !== "All" ? params.level : undefined,
       search: params.search?.trim() || undefined,
       institute_type:
         params.institute_type && params.institute_type !== "All"

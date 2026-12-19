@@ -9,6 +9,7 @@ export interface ExplorerFilters {
   category: string;
   branch: string;
   division: string;
+  level: string;
   search: string;
   instituteType: string;
   sortBy: SortByOption;
@@ -18,13 +19,6 @@ export interface ExplorerFilters {
 
 export const DEFAULT_PAGE_SIZE = 10;
 export const ALLOWED_PAGE_SIZES = [10, 20, 30] as const;
-
-const HIDDEN_BRANCHES = new Set(["5G"]);
-
-/** Returns true for non-branch catalog entries that should be omitted from the UI. */
-export function isHiddenBranch(branch: string): boolean {
-  return HIDDEN_BRANCHES.has(branch.trim().toUpperCase());
-}
 
 const ALLOWED_SORT_BY: readonly SortByOption[] = [
   "max_cutoff_desc",
@@ -53,6 +47,7 @@ export function getDefaultFilters(availableCategories?: readonly string[]): Expl
     category: defaultCategory,
     branch: "All",
     division: "All",
+    level: "All",
     search: "",
     instituteType: "All",
     sortBy: "max_cutoff_desc",
@@ -78,11 +73,13 @@ export function parseFiltersFromSearch(
   const category = rawCategory && rawCategory.trim() ? rawCategory.trim() : defaults.category;
 
   const rawBranch = params.get("branch");
-  const trimmedBranch = rawBranch?.trim() ?? "";
-  const branch = trimmedBranch && !isHiddenBranch(trimmedBranch) ? trimmedBranch : "All";
+  const branch = rawBranch && rawBranch.trim() ? rawBranch.trim() : "All";
 
   const rawDivision = params.get("division");
   const division = rawDivision && rawDivision.trim() ? rawDivision.trim() : "All";
+
+  const rawLevel = params.get("level");
+  const level = rawLevel && rawLevel.trim() ? rawLevel.trim() : "All";
 
   const rawSearch = params.get("search");
   const search = rawSearch ? rawSearch.trim() : "";
@@ -107,6 +104,7 @@ export function parseFiltersFromSearch(
     params.has("category") ||
     params.has("branch") ||
     params.has("division") ||
+    params.has("level") ||
     params.has("search") ||
     params.has("institute_type") ||
     params.has("sort_by");
@@ -123,6 +121,7 @@ export function parseFiltersFromSearch(
       category,
       branch,
       division,
+      level,
       search,
       instituteType,
       sortBy,
@@ -147,6 +146,9 @@ export function serializeFiltersToSearch(
   }
   if (filters.division !== "All") {
     params.set("division", filters.division);
+  }
+  if (filters.level !== "All") {
+    params.set("level", filters.level);
   }
   const trimmedSearch = filters.search.trim();
   if (trimmedSearch) {

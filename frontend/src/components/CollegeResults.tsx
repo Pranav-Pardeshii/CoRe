@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useRef } from "react";
 import type { EligibleCollege, SavedListItem } from "../api/types";
-import { decodeCategory } from "../lib/categoryLabels";
+import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
 import {
   assessCutoffMargin,
   formatInstituteStatus,
@@ -140,6 +140,7 @@ export function CollegeResults({
             <p className="mt-0.5 text-[12.5px] text-ink-secondary">
               {decodedCategory.displayText}
               {filters.division !== "All" ? ` · ${filters.division}` : ""}
+              {filters.level !== "All" ? ` · ${decodeSeatLevel(filters.level)}` : ""}
               {filters.branch !== "All" ? ` · ${filters.branch}` : ""}
               {filters.instituteType !== "All" ? ` · ${filters.instituteType}` : ""}
               {filters.search.trim() ? ` · "${filters.search.trim()}"` : ""}
@@ -228,6 +229,10 @@ export function CollegeResults({
                       item.best_merit_rank,
                       item.closing_merit_rank,
                     );
+                    const mixedLevels =
+                      filters.level === "All" && (item.levels?.length ?? 0) > 1
+                        ? item.levels!
+                        : null;
 
                     return (
                       <tr key={item.branch_code} className="transition-colors hover:bg-hover">
@@ -239,7 +244,7 @@ export function CollegeResults({
                             {item.college}
                           </div>
                           <div className="mt-0.5 text-[13px] text-ink-secondary">{item.branch}</div>
-                          {(shortStatus || item.division || meritRankText) && (
+                          {(shortStatus || item.division || meritRankText || mixedLevels) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-muted">
                               {shortStatus && (
                                 <span
@@ -247,6 +252,14 @@ export function CollegeResults({
                                   className="rounded-[4px] border border-rule bg-canvas px-1.5 py-0.5 font-medium text-ink-secondary"
                                 >
                                   {shortStatus}
+                                </span>
+                              )}
+                              {mixedLevels && (
+                                <span
+                                  title="This branch combines seats from different allocation pools and should not be compared directly without choosing a Seat Level."
+                                  className="rounded-[4px] border border-competitive/30 bg-competitive-tint px-1.5 py-0.5 font-medium text-competitive"
+                                >
+                                  Mixed levels: {mixedLevels.join(", ")}
                                 </span>
                               )}
                               {item.division && <span>{item.division}</span>}
@@ -347,6 +360,10 @@ export function CollegeResults({
                   item.best_merit_rank,
                   item.closing_merit_rank,
                 );
+                const mixedLevels =
+                  filters.level === "All" && (item.levels?.length ?? 0) > 1
+                    ? item.levels!
+                    : null;
 
                 return (
                   <article key={item.branch_code} className="px-4 py-3.5">
@@ -366,11 +383,19 @@ export function CollegeResults({
                       {item.college}
                     </h3>
                     <p className="mt-0.5 text-[13px] text-ink-secondary">{item.branch}</p>
-                    {(shortStatus || item.division || meritRankText) && (
+                    {(shortStatus || item.division || meritRankText || mixedLevels) && (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-muted">
                         {shortStatus && (
                           <span className="rounded-[4px] border border-rule bg-canvas px-1.5 py-0.5 font-medium text-ink-secondary">
                             {shortStatus}
+                          </span>
+                        )}
+                        {mixedLevels && (
+                          <span
+                            title="This branch combines seats from different allocation pools and should not be compared directly without choosing a Seat Level."
+                            className="rounded-[4px] border border-competitive/30 bg-competitive-tint px-1.5 py-0.5 font-medium text-competitive"
+                          >
+                            Mixed levels: {mixedLevels.join(", ")}
                           </span>
                         )}
                         {item.division && <span>{item.division}</span>}

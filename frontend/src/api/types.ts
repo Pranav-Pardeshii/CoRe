@@ -18,6 +18,7 @@ export interface EligibleCollege {
   max_cutoff: number;
   best_merit_rank?: number | null;
   closing_merit_rank?: number | null;
+  levels?: string[];
 }
 
 export interface RecommenderResponse {
@@ -32,6 +33,7 @@ export interface RecommenderParams {
   category: string;
   branch: string;
   division: string;
+  level?: string;
   search?: string;
   institute_type?: string;
   sort_by?: SortByOption;

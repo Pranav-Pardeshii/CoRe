@@ -16,6 +16,7 @@ interface CompareDrawerProps {
   open: boolean;
   colleges: readonly EligibleCollege[];
   submittedCategory: string;
+  submittedLevel?: string;
   submittedPercentile: number;
   onClose: () => void;
   onRemoveCollege: (branchCode: string) => void;
@@ -66,6 +67,7 @@ export function CompareDrawer({
   open,
   colleges,
   submittedCategory,
+  submittedLevel = "All",
   submittedPercentile,
   onClose,
   onRemoveCollege,
@@ -74,6 +76,7 @@ export function CompareDrawer({
   savingBranchCode,
 }: CompareDrawerProps) {
   const queryCategory = submittedCategory === "All" ? "GOPENS" : submittedCategory;
+  const preferredLevel = submittedLevel !== "All" ? submittedLevel : "";
   const categoryInfo = decodeCategory(queryCategory);
 
   const trendQueries = useQueries({
@@ -102,7 +105,12 @@ export function CompareDrawer({
   });
 
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  const [selectedLevel, setSelectedLevel] = useState<string>("");
+  const [levelSelection, setLevelSelection] = useState<{ preferred: string; level: string }>({
+    preferred: preferredLevel,
+    level: preferredLevel,
+  });
+  const selectedLevel =
+    levelSelection.preferred === preferredLevel ? levelSelection.level : preferredLevel;
 
   useEffect(() => {
     if (!open) return;
@@ -246,7 +254,9 @@ export function CompareDrawer({
                   <select
                     id="compare-level-select"
                     value={activeLevel}
-                    onChange={(e) => setSelectedLevel(e.target.value)}
+                    onChange={(e) =>
+                      setLevelSelection({ preferred: preferredLevel, level: e.target.value })
+                    }
                     className="min-h-[38px] rounded-[4px] border border-rule-strong bg-surface px-2.5 py-1 text-[13px] font-medium text-ink"
                   >
                     {availableLevels.map((lvl) => (

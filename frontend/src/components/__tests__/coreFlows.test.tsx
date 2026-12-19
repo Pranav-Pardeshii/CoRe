@@ -7,6 +7,7 @@ import { AuthProvider } from "../../context/AuthContext";
 import { buildShortlistCsv, buildShortlistPlainText } from "../../lib/formatters";
 import { addLocalShortlistItem, clearLocalShortlist, getLocalShortlist } from "../../lib/localShortlist";
 import { parseFiltersFromSearch, serializeFiltersToSearch } from "../../lib/urlFilters";
+import { CollegeResults } from "../CollegeResults";
 import { CompareDrawer } from "../CompareDrawer";
 import { CutoffLineChart } from "../CutoffLineChart";
 import { FilterBar } from "../FilterBar";
@@ -21,7 +22,7 @@ import {
 describe("URL filter synchronization", () => {
   it("parses and serializes 7-decimal percentile, search, institute_type, and sort_by cleanly", () => {
     const parsed = parseFiltersFromSearch(
-      "?percentile=99.4821500&category=LOBCH&branch=Computer%20Engineering&division=Pune%20Division&search=COEP&institute_type=Autonomous&sort_by=closest_match&page=2&page_size=20",
+      "?percentile=99.4821500&category=LOBCH&branch=Computer%20Engineering&division=Pune%20Division&level=HU_HU&search=COEP&institute_type=Autonomous&sort_by=closest_match&page=2&page_size=20",
     );
     expect(parsed.filters).toEqual({
       percentileText: "99.4821500",
@@ -29,6 +30,7 @@ describe("URL filter synchronization", () => {
       category: "LOBCH",
       branch: "Computer Engineering",
       division: "Pune Division",
+      level: "HU_HU",
       search: "COEP",
       instituteType: "Autonomous",
       sortBy: "closest_match",
@@ -39,11 +41,18 @@ describe("URL filter synchronization", () => {
     const serialized = serializeFiltersToSearch(parsed.filters, "explorer");
     expect(serialized).toContain("percentile=99.4821500");
     expect(serialized).toContain("category=LOBCH");
+    expect(serialized).toContain("level=HU_HU");
     expect(serialized).toContain("search=COEP");
     expect(serialized).toContain("institute_type=Autonomous");
     expect(serialized).toContain("sort_by=closest_match");
     expect(serialized).toContain("page=2");
     expect(serialized).toContain("page_size=20");
+
+    const defaultSerialized = serializeFiltersToSearch(
+      { ...parsed.filters, level: "All" },
+      "explorer",
+    );
+    expect(defaultSerialized).not.toContain("level=");
   });
 
   it("shows advisory note when All category is chosen and submits 7-decimal percentile", () => {
@@ -67,6 +76,7 @@ describe("URL filter synchronization", () => {
           category: "All",
           branch: "All",
           division: "All",
+          level: "All",
           search: "",
           instituteType: "All",
           sortBy: "max_cutoff_desc",
@@ -671,9 +681,10 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     expect(onChange).toHaveBeenCalledWith("TFWS");
   });
 
-  it("omits 5G from the Engineering Branch dropdown and normalizes branch=5G URLs to All", () => {
+  it("preserves 5G as a legitimate MHT-CET branch and submits Seat Level filter", () => {
     const parsed = parseFiltersFromSearch("?percentile=95.0000000&category=GOPENS&branch=5G");
-    expect(parsed.filters.branch).toBe("All");
+    expect(parsed.filters.branch).toBe("5G");
+    const onApply = vi.fn();
 
     render(
       <FilterBar
@@ -682,19 +693,19 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
           branches: ["5G", "Aeronautical Engineering", "Computer Engineering"],
           divisions: ["Pune Division"],
           years: [2024, 2025],
-          levels: ["SL"],
+          levels: ["SL", "HU_HU"],
           institute_types: ["Government"],
         }}
         catalogLoading={false}
         catalogError={null}
         onRetryCatalog={vi.fn()}
         activeFilters={parsed.filters}
-        onApplyFilters={vi.fn()}
+        onApplyFilters={onApply}
       />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Engineering Branch/i }));
-    expect(screen.queryByRole("option", { name: "5G" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "5G" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "All Branches" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Aeronautical Engineering" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Computer Engineering" })).toBeInTheDocument();
@@ -702,6 +713,113 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     expect(screen.getByRole("option", { name: "Highest Max Cutoff" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Highest Min Cutoff" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Closest to My Score" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Seat Level/i), { target: { value: "HU_HU" } });
+    fireEvent.click(screen.getByRole("button", { name: /Find Colleges/i }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ level: "HU_HU" }));
+  });
+
+  it("shows a Mixed levels badge only when multiple seat levels are combined under level=All", () => {
+    const baseFilters = parseFiltersFromSearch("?percentile=95.0&category=GOPENS").filters;
+    const mixedColleges = [
+      {
+        college: "PICT Pune",
+        college_code: "06271",
+        branch: "Computer Engineering",
+        branch_code: "0627124510",
+        min_cutoff: 98.5,
+        max_cutoff: 99.5,
+        levels: ["HU_HU", "HU_OHU"],
+      },
+    ];
+
+    const { rerender } = render(
+      <CollegeResults
+        filters={baseFilters}
+        colleges={mixedColleges}
+        totalCount={1}
+        isLoading={false}
+        isFetching={false}
+        errorMessage={null}
+        onRetry={vi.fn()}
+        onResetFilters={vi.fn()}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+        onOpenTrends={vi.fn()}
+        onToggleSave={vi.fn()}
+        getSavedMatch={() => null}
+        savingBranchCode={null}
+        comparedBranchCodes={new Set()}
+        onToggleCompare={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText("Mixed levels: HU_HU, HU_OHU").length).toBeGreaterThan(0);
+
+    rerender(
+      <CollegeResults
+        filters={{ ...baseFilters, level: "HU_HU" }}
+        colleges={[{ ...mixedColleges[0]!, levels: ["HU_HU"] }]}
+        totalCount={1}
+        isLoading={false}
+        isFetching={false}
+        errorMessage={null}
+        onRetry={vi.fn()}
+        onResetFilters={vi.fn()}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+        onOpenTrends={vi.fn()}
+        onToggleSave={vi.fn()}
+        getSavedMatch={() => null}
+        savingBranchCode={null}
+        comparedBranchCodes={new Set()}
+        onToggleCompare={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText(/Mixed levels:/i)).not.toBeInTheDocument();
+  });
+
+  it("honors submittedLevel in TrendsSheet when selecting initial tab", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            branch_code: "0600624510",
+            count: 2,
+            trends: [
+              { year: 2025, round: 1, level: "SL", percentile: 99.81 },
+              { year: 2025, round: 1, level: "HU_HU", percentile: 99.11 },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <TrendsSheet
+          college={{
+            college: "COEP Technological University",
+            branch: "Computer Engineering",
+            branch_code: "0600624510",
+            min_cutoff: 99.1,
+            max_cutoff: 99.8,
+          }}
+          submittedCategory="GOPENS"
+          submittedLevel="HU_HU"
+          submittedPercentile={99.5}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /HU_HU/i })).toHaveAttribute("aria-selected", "true");
+    });
   });
 
   it("removes INVALID999 and retains VALID_AT_CAP in localStorage during bulk import", async () => {

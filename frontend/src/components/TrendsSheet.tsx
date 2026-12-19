@@ -10,6 +10,7 @@ import { CutoffLineChart, type CutoffSeries, type SeriesMarker } from "./CutoffL
 interface TrendsSheetProps {
   college: EligibleCollege | null;
   submittedCategory: string;
+  submittedLevel?: string;
   submittedPercentile: number;
   onClose: () => void;
 }
@@ -103,11 +104,14 @@ export function buildRoundSeriesForLevel(points: readonly TrendPoint[]): {
 export function TrendsSheet({
   college,
   submittedCategory,
+  submittedLevel = "All",
   submittedPercentile,
   onClose,
 }: TrendsSheetProps) {
   const queryCategory = submittedCategory === "All" ? "GOPENS" : submittedCategory;
   const branchCode = college?.branch_code ?? "";
+  const preferredLevel = submittedLevel !== "All" ? submittedLevel : "";
+  const selectionKey = `${branchCode}::${preferredLevel}`;
 
   const trendsQuery = useQuery({
     queryKey: ["trends", branchCode, queryCategory],
@@ -121,11 +125,12 @@ export function TrendsSheet({
     [trendsQuery.data?.trends],
   );
 
-  const [levelSelection, setLevelSelection] = useState<{ branchCode: string; level: string }>({
-    branchCode,
-    level: "",
+  const [levelSelection, setLevelSelection] = useState<{ key: string; level: string }>({
+    key: selectionKey,
+    level: preferredLevel,
   });
-  const selectedLevel = levelSelection.branchCode === branchCode ? levelSelection.level : "";
+  const selectedLevel =
+    levelSelection.key === selectionKey ? levelSelection.level : preferredLevel;
 
   useEffect(() => {
     if (!college) return;
@@ -250,7 +255,7 @@ export function TrendsSheet({
                           type="button"
                           role="tab"
                           aria-selected={active}
-                          onClick={() => setLevelSelection({ branchCode, level })}
+                          onClick={() => setLevelSelection({ key: selectionKey, level })}
                           className={`min-h-[40px] rounded-[4px] border px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                             active
                               ? "border-accent bg-accent-tint text-accent"

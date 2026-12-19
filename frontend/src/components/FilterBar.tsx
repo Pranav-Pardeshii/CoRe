@@ -1,9 +1,9 @@
 import { Check, Search, Share2, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogFiltersResponse, SortByOption } from "../api/types";
-import { decodeCategory } from "../lib/categoryLabels";
+import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
 import { parsePercentileInput, sanitizePercentileInput } from "../lib/formatters";
-import { type ExplorerFilters, isHiddenBranch } from "../lib/urlFilters";
+import type { ExplorerFilters } from "../lib/urlFilters";
 import { SearchableSelect, type SelectOption } from "./SearchableSelect";
 
 interface FilterBarProps {
@@ -35,6 +35,7 @@ export function FilterBar({
   const [draftCategory, setDraftCategory] = useState(activeFilters.category);
   const [draftBranch, setDraftBranch] = useState(activeFilters.branch);
   const [draftDivision, setDraftDivision] = useState(activeFilters.division);
+  const [draftLevel, setDraftLevel] = useState(activeFilters.level);
   const [draftSearch, setDraftSearch] = useState(activeFilters.search);
   const [draftInstituteType, setDraftInstituteType] = useState(activeFilters.instituteType);
   const [draftSortBy, setDraftSortBy] = useState<SortByOption>(activeFilters.sortBy);
@@ -47,6 +48,7 @@ export function FilterBar({
     setDraftCategory(activeFilters.category);
     setDraftBranch(activeFilters.branch);
     setDraftDivision(activeFilters.division);
+    setDraftLevel(activeFilters.level);
     setDraftSearch(activeFilters.search);
     setDraftInstituteType(activeFilters.instituteType);
     setDraftSortBy(activeFilters.sortBy);
@@ -56,6 +58,7 @@ export function FilterBar({
     activeFilters.category,
     activeFilters.branch,
     activeFilters.division,
+    activeFilters.level,
     activeFilters.search,
     activeFilters.instituteType,
     activeFilters.sortBy,
@@ -98,11 +101,14 @@ export function FilterBar({
     const raw = catalog?.branches ?? [];
     return [
       { value: "All", label: "All Branches" },
-      ...raw
-        .filter((b) => b !== "All" && !isHiddenBranch(b))
-        .map((b) => ({ value: b, label: b })),
+      ...raw.filter((b) => b !== "All").map((b) => ({ value: b, label: b })),
     ];
   }, [catalog?.branches]);
+
+  const levelOptions = useMemo(() => {
+    const levels = catalog?.levels ?? [];
+    return ["All", ...levels.filter((lvl) => lvl !== "All")];
+  }, [catalog?.levels]);
 
   const divisionOptions: SelectOption[] = useMemo(() => {
     const raw = catalog?.divisions ?? [];
@@ -131,6 +137,7 @@ export function FilterBar({
       category: draftCategory,
       branch: draftBranch,
       division: draftDivision,
+      level: draftLevel,
       search: draftSearch.trim(),
       instituteType: draftInstituteType,
       sortBy: draftSortBy,
@@ -155,6 +162,7 @@ export function FilterBar({
   const activeFilterCount =
     (activeFilters.branch !== "All" ? 1 : 0) +
     (activeFilters.division !== "All" ? 1 : 0) +
+    (activeFilters.level !== "All" ? 1 : 0) +
     (activeFilters.instituteType !== "All" ? 1 : 0) +
     (activeFilters.search.trim() ? 1 : 0) +
     (activeFilters.sortBy !== "max_cutoff_desc" ? 1 : 0);
@@ -258,8 +266,8 @@ export function FilterBar({
               />
             </div>
 
-            {/* Second filter row: College/Code Search, Institute Type, Sort Order */}
-            <div className="md:col-span-5">
+            {/* Second filter row: College/Code Search, Institute Type, Seat Level, Sort Order */}
+            <div className="md:col-span-4">
               <label
                 htmlFor="college-search-input"
                 className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
@@ -290,7 +298,7 @@ export function FilterBar({
               </div>
             </div>
 
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label
                 htmlFor="institute-type-select"
                 className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
@@ -312,7 +320,29 @@ export function FilterBar({
               </select>
             </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
+              <label
+                htmlFor="seat-level-select"
+                className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+              >
+                Seat Level
+              </label>
+              <select
+                id="seat-level-select"
+                value={draftLevel}
+                onChange={(e) => setDraftLevel(e.target.value)}
+                disabled={catalogLoading && !catalog}
+                className="min-h-[44px] w-full rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-[14px] font-medium text-ink disabled:opacity-60"
+              >
+                {levelOptions.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl === "All" ? "All Seat Levels" : `${lvl} · ${decodeSeatLevel(lvl)}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-3">
               <label
                 htmlFor="sort-by-select"
                 className="mb-1.5 block text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
