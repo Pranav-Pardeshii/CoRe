@@ -192,6 +192,10 @@ class Settings(BaseSettings):
                 raise ValueError("SECRET_KEY must be at least 32 characters in production.")
             if "*" in self.CORS_ORIGINS:
                 raise ValueError("CORS_ORIGINS must not contain '*' in production.")
+            if not has_socket and not (self.DB_SSL_CA and self.DB_SSL_CA.strip()):
+                raise ValueError(
+                    "DB_SSL_CA must be set in production when DB_UNIX_SOCKET is not used."
+                )
 
         return self
 

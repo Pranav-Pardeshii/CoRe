@@ -28,13 +28,13 @@ from backend.app.infrastructure.database.session import DatabaseManager, get_db_
 
 logger = logging.getLogger(__name__)
 
-_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_REQUEST_ID_RE = re.compile(r"\A[A-Za-z0-9._-]{1,64}\Z")
 _NO_STORE_PREFIXES = ("/auth", "/saved-lists")
 _READINESS_CACHE_TTL_SECONDS = 2.0
 
 
 def _sanitize_request_id(raw_value: str | None) -> str:
-    if raw_value and _REQUEST_ID_RE.match(raw_value):
+    if raw_value and _REQUEST_ID_RE.fullmatch(raw_value):
         return raw_value
     return uuid.uuid4().hex
 
@@ -47,10 +47,10 @@ def _extract_aws_trace_id(header_value: str | None) -> str:
         key, sep, value = segment.strip().partition("=")
         if sep and key.strip().lower() == "root":
             candidate = value.strip()
-            if _REQUEST_ID_RE.match(candidate):
+            if _REQUEST_ID_RE.fullmatch(candidate):
                 return candidate
     raw_candidate = header_value.strip()
-    if _REQUEST_ID_RE.match(raw_candidate):
+    if _REQUEST_ID_RE.fullmatch(raw_candidate):
         return raw_candidate
     return ""
 
@@ -59,7 +59,7 @@ def _extract_trace_id(header_value: str | None) -> str:
     if not header_value:
         return ""
     trace_part = header_value.split("/", 1)[0].strip()
-    if _REQUEST_ID_RE.match(trace_part):
+    if _REQUEST_ID_RE.fullmatch(trace_part):
         return trace_part
     return ""
 

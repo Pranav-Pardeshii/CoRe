@@ -1,5 +1,7 @@
+import asyncio
 import time
 from dataclasses import dataclass
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,12 +12,23 @@ from backend.app.modules.catalog.schemas import CatalogFiltersResponse
 
 _FILTERS_CACHE_TTL_SECONDS = 600.0
 _filters_cache: tuple[float, CatalogFiltersResponse] | None = None
+_filters_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakKeyDictionary()
+
+
+def _get_filters_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _filters_locks.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _filters_locks[loop] = lock
+    return lock
 
 
 def clear_catalog_cache() -> None:
     """Clear the cached catalog filter options (primarily for test isolation)."""
     global _filters_cache
     _filters_cache = None
+    _filters_locks.clear()
 
 
 @dataclass(frozen=True)
@@ -85,40 +98,48 @@ class CatalogRepository:
         if _filters_cache is not None and (now - _filters_cache[0]) < _FILTERS_CACHE_TTL_SECONDS:
             return _filters_cache[1]
 
-        categories_res = await session.execute(
-            select(AdmissionCutoff.category).distinct().order_by(AdmissionCutoff.category.asc())
-        )
-        branches_res = await session.execute(
-            select(Branch.branch_name).distinct().order_by(Branch.branch_name.asc())
-        )
-        divisions_res = await session.execute(
-            select(College.division)
-            .where(College.division.is_not(None), College.division != "")
-            .distinct()
-            .order_by(College.division.asc())
-        )
-        years_res = await session.execute(
-            select(AdmissionCutoff.admission_year)
-            .distinct()
-            .order_by(AdmissionCutoff.admission_year.desc())
-        )
-        levels_res = await session.execute(
-            select(AdmissionCutoff.level).distinct().order_by(AdmissionCutoff.level.asc())
-        )
-        statuses_res = await session.execute(
-            select(College.status)
-            .where(College.status.is_not(None), College.status != "")
-            .distinct()
-        )
-        distinct_statuses = [str(row[0]) for row in statuses_res.all() if row[0] is not None]
+        async with _get_filters_lock():
+            now = time.monotonic()
+            if (
+                _filters_cache is not None
+                and (now - _filters_cache[0]) < _FILTERS_CACHE_TTL_SECONDS
+            ):
+                return _filters_cache[1]
 
-        response = CatalogFiltersResponse(
-            categories=[str(row[0]) for row in categories_res.all()],
-            branches=[str(row[0]) for row in branches_res.all()],
-            divisions=[str(row[0]) for row in divisions_res.all() if row[0] is not None],
-            years=[int(row[0]) for row in years_res.all()],
-            levels=[str(row[0]) for row in levels_res.all()],
-            institute_types=extract_available_institute_types(distinct_statuses),
-        )
-        _filters_cache = (now, response)
-        return response
+            categories_res = await session.execute(
+                select(AdmissionCutoff.category).distinct().order_by(AdmissionCutoff.category.asc())
+            )
+            branches_res = await session.execute(
+                select(Branch.branch_name).distinct().order_by(Branch.branch_name.asc())
+            )
+            divisions_res = await session.execute(
+                select(College.division)
+                .where(College.division.is_not(None), College.division != "")
+                .distinct()
+                .order_by(College.division.asc())
+            )
+            years_res = await session.execute(
+                select(AdmissionCutoff.admission_year)
+                .distinct()
+                .order_by(AdmissionCutoff.admission_year.desc())
+            )
+            levels_res = await session.execute(
+                select(AdmissionCutoff.level).distinct().order_by(AdmissionCutoff.level.asc())
+            )
+            statuses_res = await session.execute(
+                select(College.status)
+                .where(College.status.is_not(None), College.status != "")
+                .distinct()
+            )
+            distinct_statuses = [str(row[0]) for row in statuses_res.all() if row[0] is not None]
+
+            response = CatalogFiltersResponse(
+                categories=[str(row[0]) for row in categories_res.all()],
+                branches=[str(row[0]) for row in branches_res.all()],
+                divisions=[str(row[0]) for row in divisions_res.all() if row[0] is not None],
+                years=[int(row[0]) for row in years_res.all()],
+                levels=[str(row[0]) for row in levels_res.all()],
+                institute_types=extract_available_institute_types(distinct_statuses),
+            )
+            _filters_cache = (time.monotonic(), response)
+            return response

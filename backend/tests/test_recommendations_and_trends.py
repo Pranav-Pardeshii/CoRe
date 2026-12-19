@@ -1,13 +1,17 @@
+import asyncio
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from backend.app.core.config import Settings
+from backend.app.core.exceptions import AppError
 from backend.app.infrastructure.database.session import get_db_session
 from backend.app.main import create_app
+from backend.app.modules.catalog.repository import CatalogRepository, clear_catalog_cache
 from backend.app.modules.recommendations.repository import (
     RecommendationsRepository,
     _escape_like_pattern,
+    clear_recommendations_cache,
 )
 from backend.app.modules.recommendations.schemas import RecommenderQuery
 from backend.app.modules.recommendations.service import RecommendationsService
@@ -16,6 +20,7 @@ from backend.app.modules.trends.service import TrendsService
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.dialects import mysql
+from sqlalchemy.exc import OperationalError
 
 
 def test_recommender_query_accepts_decimal_and_validates_bounds() -> None:
@@ -54,12 +59,8 @@ def test_recommender_query_accepts_decimal_and_validates_bounds() -> None:
             )
 
     with pytest.raises(ValidationError):
-        RecommenderQuery(
-            percentile=Decimal("50"),
-            category="All",
-            branch="All",
-            division="All",
-            page_size=4,
+        RecommenderQuery.model_validate_json(
+            '{"percentile":"50","category":"All","branch":"All","division":"All","page_size":4}'
         )
 
     with pytest.raises(ValidationError):
@@ -270,3 +271,105 @@ def test_recommender_trends_and_catalog_http_contracts(test_settings: Settings) 
             "levels": ["SL"],
             "institute_types": ["Government", "Autonomous", "Un-Aided"],
         }
+
+
+async def test_catalog_and_years_caches_prevent_concurrent_stampede() -> None:
+    clear_catalog_cache()
+    clear_recommendations_cache()
+
+    catalog_session = AsyncMock()
+    catalog_calls = 0
+
+    async def slow_catalog_execute(*_args: object, **_kwargs: object) -> MagicMock:
+        nonlocal catalog_calls
+        catalog_calls += 1
+        await asyncio.sleep(0.01)
+        res = MagicMock()
+        res.all.return_value = []
+        return res
+
+    catalog_session.execute.side_effect = slow_catalog_execute
+    catalog_repo = CatalogRepository()
+    r1, r2, r3 = await asyncio.gather(
+        catalog_repo.get_filter_options(catalog_session),
+        catalog_repo.get_filter_options(catalog_session),
+        catalog_repo.get_filter_options(catalog_session),
+    )
+    assert catalog_calls == 6  # Only one set of 6 distinct queries executed across all callers.
+    assert r1 == r2 == r3
+
+    years_session = AsyncMock()
+    years_calls = 0
+
+    async def slow_years_execute(*_args: object, **_kwargs: object) -> MagicMock:
+        nonlocal years_calls
+        years_calls += 1
+        await asyncio.sleep(0.01)
+        res = MagicMock()
+        res.all.return_value = [(2025,), (2024,)]
+        return res
+
+    years_session.execute.side_effect = slow_years_execute
+    rec_repo = RecommendationsRepository()
+    y1, y2, y3 = await asyncio.gather(
+        rec_repo.get_latest_years(years_session, limit=2),
+        rec_repo.get_latest_years(years_session, limit=2),
+        rec_repo.get_latest_years(years_session, limit=2),
+    )
+    assert years_calls == 1
+    assert y1 == y2 == y3 == [2025, 2024]
+
+
+async def test_recommendations_applies_max_execution_time_hint_and_maps_errno_3024() -> None:
+    session = AsyncMock()
+    captured_sql: list[str] = []
+
+    async def capture_execute(stmt: object) -> MagicMock:
+        compiled = stmt.compile(dialect=mysql.dialect())  # type: ignore[attr-defined]
+        captured_sql.append(str(compiled))
+        res = MagicMock()
+        res.all.return_value = []
+        return res
+
+    session.execute.side_effect = capture_execute
+    repo = RecommendationsRepository()
+    rows, total = await repo.find_eligible_colleges(
+        session,
+        percentile=Decimal("95.0"),
+        category="GOPENS",
+        branch=None,
+        division=None,
+        limit=10,
+        offset=0,
+        years=[2025, 2024],
+    )
+    assert rows == []
+    assert total == 0
+    assert "/*+ MAX_EXECUTION_TIME(3000) */" in captured_sql[0]
+
+    # Service maps MySQL errno 3024 to HTTP 503 AppError.
+    failing_repo = AsyncMock()
+    failing_repo.find_eligible_colleges.side_effect = OperationalError(
+        "SELECT",
+        {},
+        Exception(
+            3024,
+            "Query execution was interrupted, maximum statement execution time exceeded",
+        ),
+    )
+    service = RecommendationsService(repository=failing_repo)
+    with pytest.raises(AppError) as exc_info:
+        await service.get_recommendations(
+            session,
+            RecommenderQuery(
+                percentile=Decimal("95.0"),
+                category="GOPENS",
+                branch="All",
+                division="All",
+            ),
+        )
+    assert exc_info.value.status_code == 503
+    assert (
+        exc_info.value.detail
+        == "Search took too long. Narrow your category, branch, or division and try again."
+    )

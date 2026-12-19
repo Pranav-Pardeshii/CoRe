@@ -1,11 +1,21 @@
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.config import Settings
+from backend.app.core.exceptions import AppError
 from backend.app.modules.recommendations.repository import RecommendationsRepository
 from backend.app.modules.recommendations.schemas import (
     RecommenderQuery,
     RecommenderResponse,
 )
+
+_MYSQL_QUERY_TIMEOUT_ERRNO = 3024
+
+
+def _is_query_timeout_error(exc: OperationalError) -> bool:
+    orig = getattr(exc, "orig", None)
+    args = getattr(orig, "args", None)
+    return bool(args and args[0] == _MYSQL_QUERY_TIMEOUT_ERRNO)
 
 
 class RecommendationsService:
@@ -29,17 +39,26 @@ class RecommendationsService:
         offset = (filters.page - 1) * limit
         years = settings.RECOMMENDER_YEARS if settings is not None else None
 
-        college_records, total_count = await self._repository.find_eligible_colleges(
-            session,
-            percentile=filters.percentile,
-            category=category,
-            branch=branch,
-            division=division,
-            search=filters.search,
-            institute_type=institute_type,
-            sort_by=filters.sort_by,
-            limit=limit,
-            offset=offset,
-            years=years,
-        )
+        try:
+            college_records, total_count = await self._repository.find_eligible_colleges(
+                session,
+                percentile=filters.percentile,
+                category=category,
+                branch=branch,
+                division=division,
+                search=filters.search,
+                institute_type=institute_type,
+                sort_by=filters.sort_by,
+                limit=limit,
+                offset=offset,
+                years=years,
+            )
+        except OperationalError as exc:
+            if _is_query_timeout_error(exc):
+                raise AppError(
+                    "Search took too long. Narrow your category, branch, "
+                    "or division and try again.",
+                    status_code=503,
+                ) from exc
+            raise
         return RecommenderResponse(eligible_colleges=college_records, count=total_count)

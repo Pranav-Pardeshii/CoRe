@@ -1,5 +1,7 @@
+import asyncio
 import time
 from decimal import Decimal
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,11 +16,23 @@ from backend.app.modules.recommendations.schemas import (
 
 _YEARS_CACHE_TTL_SECONDS = 600.0
 _years_cache: dict[int, tuple[float, list[int]]] = {}
+_years_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakKeyDictionary()
+_RECOMMENDER_MAX_EXECUTION_TIME_HINT = "/*+ MAX_EXECUTION_TIME(3000) */"
+
+
+def _get_years_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _years_locks.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _years_locks[loop] = lock
+    return lock
 
 
 def clear_recommendations_cache() -> None:
     """Clear the cached latest admission years (primarily for test isolation)."""
     _years_cache.clear()
+    _years_locks.clear()
 
 
 def _escape_like_pattern(term: str) -> str:
@@ -37,17 +51,23 @@ class RecommendationsRepository:
         if cached is not None and (now - cached[0]) < _YEARS_CACHE_TTL_SECONDS:
             return list(cached[1])
 
-        stmt = (
-            select(AdmissionCutoff.admission_year)
-            .distinct()
-            .order_by(AdmissionCutoff.admission_year.desc())
-            .limit(limit)
-        )
-        result = await session.execute(stmt)
-        years = [int(row[0]) for row in result.all()]
-        if years:
-            _years_cache[limit] = (now, years)
-        return years
+        async with _get_years_lock():
+            now = time.monotonic()
+            cached = _years_cache.get(limit)
+            if cached is not None and (now - cached[0]) < _YEARS_CACHE_TTL_SECONDS:
+                return list(cached[1])
+
+            stmt = (
+                select(AdmissionCutoff.admission_year)
+                .distinct()
+                .order_by(AdmissionCutoff.admission_year.desc())
+                .limit(limit)
+            )
+            result = await session.execute(stmt)
+            years = [int(row[0]) for row in result.all()]
+            if years:
+                _years_cache[limit] = (time.monotonic(), years)
+            return list(years)
 
     @staticmethod
     def _build_filtered_grouped_query(
@@ -155,6 +175,7 @@ class RecommendationsRepository:
 
         windowed_stmt = (
             base_stmt.add_columns(func.count().over().label("total_count"))
+            .prefix_with(_RECOMMENDER_MAX_EXECUTION_TIME_HINT, dialect="mysql")
             .order_by(*order_clauses)
             .limit(limit)
             .offset(offset)
@@ -165,7 +186,11 @@ class RecommendationsRepository:
         if not rows:
             if offset == 0:
                 return [], 0
-            count_stmt = select(func.count()).select_from(base_stmt.subquery())
+            count_stmt = (
+                select(func.count())
+                .prefix_with(_RECOMMENDER_MAX_EXECUTION_TIME_HINT, dialect="mysql")
+                .select_from(base_stmt.subquery())
+            )
             total_count = int((await session.execute(count_stmt)).scalar_one())
             return [], total_count
 

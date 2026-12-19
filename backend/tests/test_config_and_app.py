@@ -8,7 +8,7 @@ import pytest
 from backend.app.core.config import Settings
 from backend.app.core.logging import JsonLogFormatter
 from backend.app.infrastructure.database.session import get_db_session
-from backend.app.main import create_app
+from backend.app.main import _sanitize_request_id, create_app
 from backend.tests.conftest import (
     get_validated_test_database_url,
     require_destructive_test_opt_in,
@@ -54,6 +54,30 @@ def test_settings_production_requires_strong_secret_and_no_wildcard_cors() -> No
             SECRET_KEY="a" * 32,
             CORS_ORIGINS=["*"],
         )
+
+    with pytest.raises(ValidationError, match="DB_SSL_CA"):
+        Settings(
+            _env_file=None,  # type: ignore[call-arg]
+            ENVIRONMENT="production",
+            DB_HOST="db.example.com",
+            DB_USER="user",
+            DB_PASS="pass",
+            DB_NAME="core_prod",
+            SECRET_KEY="a" * 32,
+            CORS_ORIGINS=["https://core.example.com"],
+        )
+
+    prod_socket = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        ENVIRONMENT="production",
+        DB_UNIX_SOCKET="/cloudsql/proj:region:inst",
+        DB_USER="user",
+        DB_PASS="pass",
+        DB_NAME="core_prod",
+        SECRET_KEY="a" * 32,
+        CORS_ORIGINS=["https://core.example.com"],
+    )
+    assert prod_socket.DB_SSL_CA is None
 
 
 def test_settings_supports_unix_socket_without_host() -> None:
@@ -378,3 +402,19 @@ def test_destructive_opt_in_fails_closed_without_flag(monkeypatch: pytest.Monkey
 
     monkeypatch.setenv("CORE_TEST_ALLOW_DESTRUCTIVE", "1")
     require_destructive_test_opt_in()
+
+
+def test_request_id_rejects_trailing_newline(test_settings: Settings) -> None:
+    app = create_app(
+        settings=test_settings,
+        database_url_override="mysql+asyncmy://u:p@localhost:3306/core_test",
+    )
+    sanitized = _sanitize_request_id("req-123\n")
+    assert sanitized != "req-123\n"
+    assert len(sanitized) == 32
+
+    with TestClient(app) as client:
+        resp = client.get("/health/live", headers={"X-Request-ID": "req-123\n"})
+        assert resp.status_code == 200
+        assert resp.headers["X-Request-ID"] != "req-123\n"
+        assert len(resp.headers["X-Request-ID"]) == 32
