@@ -7,11 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.modules.catalog.institute_types import extract_available_institute_types
-from backend.app.modules.catalog.models import AdmissionCutoff, Branch, College
+from backend.app.modules.catalog.models import Branch, BranchCutoffSummary, College
 from backend.app.modules.catalog.schemas import CatalogFiltersResponse
 
 _FILTERS_CACHE_TTL_SECONDS = 600.0
-_filters_cache: tuple[float, CatalogFiltersResponse] | None = None
+_filters_cache: dict[tuple[int, ...] | None, tuple[float, CatalogFiltersResponse]] = {}
 _filters_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakKeyDictionary()
 
 
@@ -26,8 +26,7 @@ def _get_filters_lock() -> asyncio.Lock:
 
 def clear_catalog_cache() -> None:
     """Clear the cached catalog filter options (primarily for test isolation)."""
-    global _filters_cache
-    _filters_cache = None
+    _filters_cache.clear()
     _filters_locks.clear()
 
 
@@ -91,40 +90,78 @@ class CatalogRepository:
             for row in result.all()
         }
 
-    async def get_filter_options(self, session: AsyncSession) -> CatalogFiltersResponse:
-        """Fetch sorted distinct filter options from MySQL with an in-process 600s TTL cache."""
-        global _filters_cache
+    async def get_filter_options(
+        self,
+        session: AsyncSession,
+        *,
+        years: list[int] | None = None,
+    ) -> CatalogFiltersResponse:
+        """Fetch filter options scoped to active Stage I years with a 600s TTL cache."""
+        cache_key = tuple(sorted(years)) if years is not None else None
         now = time.monotonic()
-        if _filters_cache is not None and (now - _filters_cache[0]) < _FILTERS_CACHE_TTL_SECONDS:
-            return _filters_cache[1]
+        cached = _filters_cache.get(cache_key)
+        if cached is not None and (now - cached[0]) < _FILTERS_CACHE_TTL_SECONDS:
+            return cached[1]
 
         async with _get_filters_lock():
             now = time.monotonic()
-            if (
-                _filters_cache is not None
-                and (now - _filters_cache[0]) < _FILTERS_CACHE_TTL_SECONDS
-            ):
-                return _filters_cache[1]
+            cached = _filters_cache.get(cache_key)
+            if cached is not None and (now - cached[0]) < _FILTERS_CACHE_TTL_SECONDS:
+                return cached[1]
 
-            categories_res = await session.execute(
-                select(AdmissionCutoff.category).distinct().order_by(AdmissionCutoff.category.asc())
+            years_res = await session.execute(
+                select(BranchCutoffSummary.admission_year)
+                .distinct()
+                .order_by(BranchCutoffSummary.admission_year.desc())
             )
-            branches_res = await session.execute(
-                select(Branch.branch_name).distinct().order_by(Branch.branch_name.asc())
-            )
+            all_years = [int(row[0]) for row in years_res.all()]
+            active_years = list(years) if years is not None else all_years[:2]
+
+            if active_years:
+                categories_res = await session.execute(
+                    select(BranchCutoffSummary.category)
+                    .where(
+                        BranchCutoffSummary.admission_stage == "I",
+                        BranchCutoffSummary.admission_year.in_(active_years),
+                    )
+                    .distinct()
+                    .order_by(BranchCutoffSummary.category.asc())
+                )
+                branches_res = await session.execute(
+                    select(Branch.branch_name)
+                    .join(
+                        BranchCutoffSummary,
+                        BranchCutoffSummary.branch_code == Branch.branch_code,
+                    )
+                    .where(
+                        BranchCutoffSummary.admission_stage == "I",
+                        BranchCutoffSummary.admission_year.in_(active_years),
+                    )
+                    .distinct()
+                    .order_by(Branch.branch_name.asc())
+                )
+                levels_res = await session.execute(
+                    select(BranchCutoffSummary.level)
+                    .where(
+                        BranchCutoffSummary.admission_stage == "I",
+                        BranchCutoffSummary.admission_year.in_(active_years),
+                    )
+                    .distinct()
+                    .order_by(BranchCutoffSummary.level.asc())
+                )
+                categories = [str(row[0]) for row in categories_res.all()]
+                branches = [str(row[0]) for row in branches_res.all()]
+                levels = [str(row[0]) for row in levels_res.all()]
+            else:
+                categories = []
+                branches = []
+                levels = []
+
             divisions_res = await session.execute(
                 select(College.division)
                 .where(College.division.is_not(None), College.division != "")
                 .distinct()
                 .order_by(College.division.asc())
-            )
-            years_res = await session.execute(
-                select(AdmissionCutoff.admission_year)
-                .distinct()
-                .order_by(AdmissionCutoff.admission_year.desc())
-            )
-            levels_res = await session.execute(
-                select(AdmissionCutoff.level).distinct().order_by(AdmissionCutoff.level.asc())
             )
             statuses_res = await session.execute(
                 select(College.status)
@@ -134,12 +171,12 @@ class CatalogRepository:
             distinct_statuses = [str(row[0]) for row in statuses_res.all() if row[0] is not None]
 
             response = CatalogFiltersResponse(
-                categories=[str(row[0]) for row in categories_res.all()],
-                branches=[str(row[0]) for row in branches_res.all()],
+                categories=categories,
+                branches=branches,
                 divisions=[str(row[0]) for row in divisions_res.all() if row[0] is not None],
-                years=[int(row[0]) for row in years_res.all()],
-                levels=[str(row[0]) for row in levels_res.all()],
+                years=all_years,
+                levels=levels,
                 institute_types=extract_available_institute_types(distinct_statuses),
             )
-            _filters_cache = (time.monotonic(), response)
+            _filters_cache[cache_key] = (time.monotonic(), response)
             return response

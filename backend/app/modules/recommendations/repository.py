@@ -3,12 +3,12 @@ import time
 from decimal import Decimal
 from weakref import WeakKeyDictionary
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
 from backend.app.modules.catalog.institute_types import build_institute_type_filter_clause
-from backend.app.modules.catalog.models import AdmissionCutoff, Branch, College
+from backend.app.modules.catalog.models import Branch, BranchCutoffSummary, College
 from backend.app.modules.recommendations.schemas import (
     EligibleCollegeOut,
     RecommenderSortBy,
@@ -41,6 +41,18 @@ def _escape_like_pattern(term: str) -> str:
     return f"%{escaped}%"
 
 
+def _parse_levels_csv(raw_levels: object) -> list[str]:
+    """Parse GROUP_CONCAT seat levels into a sorted, deduplicated list."""
+    if raw_levels is None:
+        return []
+    decoded = (
+        raw_levels.decode("utf-8")
+        if isinstance(raw_levels, (bytes, bytearray))
+        else str(raw_levels)
+    )
+    return sorted({part.strip() for part in decoded.split(",") if part.strip()})
+
+
 class RecommendationsRepository:
     """SQLAlchemy queries for MHT-CET college eligibility recommendations."""
 
@@ -58,9 +70,9 @@ class RecommendationsRepository:
                 return list(cached[1])
 
             stmt = (
-                select(AdmissionCutoff.admission_year)
+                select(BranchCutoffSummary.admission_year)
                 .distinct()
-                .order_by(AdmissionCutoff.admission_year.desc())
+                .order_by(BranchCutoffSummary.admission_year.desc())
                 .limit(limit)
             )
             result = await session.execute(stmt)
@@ -77,33 +89,41 @@ class RecommendationsRepository:
         category: str | None,
         branch: str | None,
         division: str | None,
+        level: str | None = None,
         search: str | None = None,
         institute_type: str | None = None,
-    ) -> Select[str, str, str, str, str | None, str | None, Decimal, Decimal, int, int]:
+    ) -> Select[str, str, str, str, str | None, str | None, Decimal, Decimal, int, int, str]:
+        levels_expr = func.group_concat(
+            text("DISTINCT branch_cutoff_summary.level ORDER BY branch_cutoff_summary.level")
+        ).label("levels_csv")
+
         stmt = (
             select(
                 College.college_name,
                 College.college_code,
                 Branch.branch_name,
-                AdmissionCutoff.branch_code,
+                BranchCutoffSummary.branch_code,
                 College.division,
                 College.status,
-                func.min(AdmissionCutoff.percentile).label("min_cutoff"),
-                func.max(AdmissionCutoff.percentile).label("max_cutoff"),
-                func.min(AdmissionCutoff.merit_rank).label("best_merit_rank"),
-                func.max(AdmissionCutoff.merit_rank).label("closing_merit_rank"),
+                func.min(BranchCutoffSummary.min_cutoff).label("min_cutoff"),
+                func.max(BranchCutoffSummary.max_cutoff).label("max_cutoff"),
+                func.min(BranchCutoffSummary.best_merit_rank).label("best_merit_rank"),
+                func.max(BranchCutoffSummary.closing_merit_rank).label("closing_merit_rank"),
+                levels_expr,
             )
-            .join(Branch, AdmissionCutoff.branch_code == Branch.branch_code)
+            .join(Branch, BranchCutoffSummary.branch_code == Branch.branch_code)
             .join(College, Branch.college_code == College.college_code)
             .where(
-                AdmissionCutoff.admission_year.in_(years),
-                AdmissionCutoff.admission_stage == "I",
+                BranchCutoffSummary.admission_year.in_(years),
+                BranchCutoffSummary.admission_stage == "I",
             )
         )
         if branch is not None:
             stmt = stmt.where(Branch.branch_name == branch)
         if category is not None:
-            stmt = stmt.where(AdmissionCutoff.category == category)
+            stmt = stmt.where(BranchCutoffSummary.category == category)
+        if level is not None:
+            stmt = stmt.where(BranchCutoffSummary.level == level)
         if division is not None:
             stmt = stmt.where(College.division == division)
         if institute_type is not None:
@@ -114,7 +134,7 @@ class RecommendationsRepository:
                 or_(
                     College.college_name.ilike(pattern, escape="\\"),
                     College.college_code.ilike(pattern, escape="\\"),
-                    AdmissionCutoff.branch_code.ilike(pattern, escape="\\"),
+                    BranchCutoffSummary.branch_code.ilike(pattern, escape="\\"),
                 )
             )
 
@@ -122,10 +142,10 @@ class RecommendationsRepository:
             College.college_name,
             College.college_code,
             Branch.branch_name,
-            AdmissionCutoff.branch_code,
+            BranchCutoffSummary.branch_code,
             College.division,
             College.status,
-        ).having(func.min(AdmissionCutoff.percentile) <= percentile)
+        ).having(func.min(BranchCutoffSummary.min_cutoff) <= percentile)
 
     async def find_eligible_colleges(
         self,
@@ -135,6 +155,7 @@ class RecommendationsRepository:
         category: str | None,
         branch: str | None,
         division: str | None,
+        level: str | None = None,
         search: str | None = None,
         institute_type: str | None = None,
         sort_by: RecommenderSortBy = "max_cutoff_desc",
@@ -152,25 +173,26 @@ class RecommendationsRepository:
             category=category,
             branch=branch,
             division=division,
+            level=level,
             search=search,
             institute_type=institute_type,
         )
 
         if sort_by == "min_cutoff_desc":
             order_clauses = (
-                func.min(AdmissionCutoff.percentile).desc(),
-                AdmissionCutoff.branch_code.asc(),
+                func.min(BranchCutoffSummary.min_cutoff).desc(),
+                BranchCutoffSummary.branch_code.asc(),
             )
         elif sort_by == "closest_match":
             order_clauses = (
-                func.abs(func.max(AdmissionCutoff.percentile) - percentile).asc(),
-                func.max(AdmissionCutoff.percentile).desc(),
-                AdmissionCutoff.branch_code.asc(),
+                func.abs(func.max(BranchCutoffSummary.max_cutoff) - percentile).asc(),
+                func.max(BranchCutoffSummary.max_cutoff).desc(),
+                BranchCutoffSummary.branch_code.asc(),
             )
         else:
             order_clauses = (
-                func.max(AdmissionCutoff.percentile).desc(),
-                AdmissionCutoff.branch_code.asc(),
+                func.max(BranchCutoffSummary.max_cutoff).desc(),
+                BranchCutoffSummary.branch_code.asc(),
             )
 
         windowed_stmt = (
@@ -194,7 +216,7 @@ class RecommendationsRepository:
             total_count = int((await session.execute(count_stmt)).scalar_one())
             return [], total_count
 
-        total_count = int(rows[0][10])
+        total_count = int(rows[0][11])
         college_records = [
             EligibleCollegeOut(
                 college=row[0],
@@ -207,6 +229,7 @@ class RecommendationsRepository:
                 max_cutoff=float(row[7]),
                 best_merit_rank=int(row[8]) if row[8] is not None else None,
                 closing_merit_rank=int(row[9]) if row[9] is not None else None,
+                levels=_parse_levels_csv(row[10]),
             )
             for row in rows
         ]

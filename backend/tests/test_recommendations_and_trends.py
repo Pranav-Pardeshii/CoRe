@@ -72,6 +72,15 @@ def test_recommender_query_accepts_decimal_and_validates_bounds() -> None:
             institute_type="InvalidBucket",
         )
 
+    with pytest.raises(ValidationError):
+        RecommenderQuery(
+            percentile=Decimal("50"),
+            category="All",
+            branch="All",
+            division="All",
+            level="BOGUS",
+        )
+
 
 async def test_recommendations_service_maps_all_filters_and_pagination(
     test_settings: Settings,
@@ -88,6 +97,7 @@ async def test_recommendations_service_maps_all_filters_and_pagination(
             category="All",
             branch="Computer Engineering",
             division="All",
+            level="HU_HU",
             search="Pune",
             institute_type="Government",
             sort_by="min_cutoff_desc",
@@ -105,6 +115,7 @@ async def test_recommendations_service_maps_all_filters_and_pagination(
         category=None,
         branch="Computer Engineering",
         division=None,
+        level="HU_HU",
         search="Pune",
         institute_type="Government",
         sort_by="min_cutoff_desc",
@@ -123,10 +134,14 @@ def test_recommendations_query_escapes_like_wildcards_and_supports_sort_modes() 
         category="GOPENS",
         branch=None,
         division=None,
+        level="SL",
         search="100%_COEP",
         institute_type="University",
     )
     compiled = str(stmt.compile(dialect=mysql.dialect()))
+    assert "branch_cutoff_summary" in compiled
+    assert "group_concat" in compiled.lower()
+    assert "branch_cutoff_summary.level =" in compiled
     assert "ESCAPE '\\\\'" in compiled or "ESCAPE '\\'" in compiled
     assert "University" in compiled or "colleges.status LIKE" in compiled
 
@@ -180,6 +195,7 @@ def test_recommender_trends_and_catalog_http_contracts(test_settings: Settings) 
                 Decimal("99.5000000"),
                 412,
                 590,
+                "SL,HU_HU",
                 1,
             )
         ]
@@ -209,6 +225,7 @@ def test_recommender_trends_and_catalog_http_contracts(test_settings: Settings) 
                     "max_cutoff": 99.5,
                     "best_merit_rank": 412,
                     "closing_merit_rank": 590,
+                    "levels": ["HU_HU", "SL"],
                 }
             ],
             "count": 1,
@@ -246,19 +263,19 @@ def test_recommender_trends_and_catalog_http_contracts(test_settings: Settings) 
             ],
         }
 
+        yr_res = MagicMock()
+        yr_res.all.return_value = [(2025,), (2024,)]
         cat_res = MagicMock()
         cat_res.all.return_value = [("GOPENS",), ("TFWS",)]
         br_res = MagicMock()
         br_res.all.return_value = [("Computer Engineering",)]
-        div_res = MagicMock()
-        div_res.all.return_value = [("Pune Division",)]
-        yr_res = MagicMock()
-        yr_res.all.return_value = [(2025,), (2024,)]
         lvl_res = MagicMock()
         lvl_res.all.return_value = [("SL",)]
+        div_res = MagicMock()
+        div_res.all.return_value = [("Pune Division",)]
         status_res = MagicMock()
         status_res.all.return_value = [("Government Autonomous",), ("Un-Aided",)]
-        mock_session.execute.side_effect = [cat_res, br_res, div_res, yr_res, lvl_res, status_res]
+        mock_session.execute.side_effect = [yr_res, cat_res, br_res, lvl_res, div_res, status_res]
 
         filters_resp = client.get("/catalog/filters")
         assert filters_resp.status_code == 200
@@ -285,7 +302,7 @@ async def test_catalog_and_years_caches_prevent_concurrent_stampede() -> None:
         catalog_calls += 1
         await asyncio.sleep(0.01)
         res = MagicMock()
-        res.all.return_value = []
+        res.all.return_value = [(2025,)] if catalog_calls == 1 else []
         return res
 
     catalog_session.execute.side_effect = slow_catalog_execute
@@ -295,8 +312,12 @@ async def test_catalog_and_years_caches_prevent_concurrent_stampede() -> None:
         catalog_repo.get_filter_options(catalog_session),
         catalog_repo.get_filter_options(catalog_session),
     )
-    assert catalog_calls == 6  # Only one set of 6 distinct queries executed across all callers.
+    assert catalog_calls == 6  # Only one set of 6 queries executed across all concurrent callers.
     assert r1 == r2 == r3
+
+    # Distinct years parameter uses an isolated cache key.
+    await catalog_repo.get_filter_options(catalog_session, years=[2024])
+    assert catalog_calls == 12
 
     years_session = AsyncMock()
     years_calls = 0
@@ -373,3 +394,19 @@ async def test_recommendations_applies_max_execution_time_hint_and_maps_errno_30
         exc_info.value.detail
         == "Search took too long. Narrow your category, branch, or division and try again."
     )
+
+    # Non-3024 OperationalError, missing orig, and empty args must be re-raised unchanged.
+    for raw_orig in (None, Exception(), Exception(2006, "MySQL server has gone away")):
+        non_timeout_exc = OperationalError("SELECT", {}, raw_orig)  # type: ignore[arg-type]
+        failing_repo.find_eligible_colleges.side_effect = non_timeout_exc
+        with pytest.raises(OperationalError) as reraised:
+            await service.get_recommendations(
+                session,
+                RecommenderQuery(
+                    percentile=Decimal("95.0"),
+                    category="GOPENS",
+                    branch="All",
+                    division="All",
+                ),
+            )
+        assert reraised.value is non_timeout_exc

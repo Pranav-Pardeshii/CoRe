@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 from backend.app.modules.catalog.institute_types import INSTITUTE_TYPE_FILTERS
 
 RecommenderSortBy = Literal["max_cutoff_desc", "min_cutoff_desc", "closest_match"]
+ALLOWED_SEAT_LEVELS: tuple[str, ...] = ("SL", "HU_HU", "HU_OHU", "OHU_HU", "OHU_OHU")
 
 
 class RecommenderQuery(BaseModel):
@@ -15,6 +16,7 @@ class RecommenderQuery(BaseModel):
     category: str
     branch: str
     division: str
+    level: str = Field(default="All", max_length=20)
     search: str | None = Field(default=None, max_length=100)
     institute_type: str = Field(default="All", max_length=50)
     sort_by: RecommenderSortBy = "max_cutoff_desc"
@@ -49,6 +51,15 @@ class RecommenderQuery(BaseModel):
             f"institute_type must be 'All' or one of: {', '.join(INSTITUTE_TYPE_FILTERS)}."
         )
 
+    @field_validator("level", mode="after")
+    @classmethod
+    def validate_level(cls, value: str) -> str:
+        """Allow 'All' or a canonical seat allocation level code."""
+        cleaned = value.strip()
+        if cleaned == "All" or cleaned in ALLOWED_SEAT_LEVELS:
+            return cleaned
+        raise ValueError(f"level must be 'All' or one of: {', '.join(ALLOWED_SEAT_LEVELS)}.")
+
 
 class EligibleCollegeOut(BaseModel):
     """Aggregated eligible college/branch recommendation item."""
@@ -63,6 +74,7 @@ class EligibleCollegeOut(BaseModel):
     max_cutoff: float
     best_merit_rank: int | None = None
     closing_merit_rank: int | None = None
+    levels: list[str] = Field(default_factory=list)
 
 
 class RecommenderResponse(BaseModel):

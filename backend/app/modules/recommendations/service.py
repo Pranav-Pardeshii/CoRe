@@ -34,6 +34,7 @@ class RecommendationsService:
         division = None if filters.division == "All" else filters.division
         branch = None if filters.branch == "All" else filters.branch
         category = None if filters.category == "All" else filters.category
+        level = None if filters.level == "All" else filters.level
         institute_type = None if filters.institute_type == "All" else filters.institute_type
         limit = filters.page_size
         offset = (filters.page - 1) * limit
@@ -46,6 +47,7 @@ class RecommendationsService:
                 category=category,
                 branch=branch,
                 division=division,
+                level=level,
                 search=filters.search,
                 institute_type=institute_type,
                 sort_by=filters.sort_by,

@@ -12,6 +12,7 @@ from backend.tests.conftest import (
     get_validated_test_database_url,
     require_destructive_test_opt_in,
 )
+from etl.load import REBUILD_SUMMARY_DELETE_SQL, REBUILD_SUMMARY_INSERT_SQL
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -40,7 +41,8 @@ async def _reset_test_schema(test_url: str) -> None:
             await conn.execute(
                 text(
                     "DROP TABLE IF EXISTS saved_list_items, saved_list, "
-                    "admission_cutoffs, cutoffs, branches, colleges, users, alembic_version"
+                    "branch_cutoff_summary, admission_cutoffs, cutoffs, branches, "
+                    "colleges, users, alembic_version"
                 )
             )
     finally:
@@ -123,6 +125,20 @@ async def test_legacy_0001_to_0004_migration_and_downgrade_roundtrip() -> None:
                 )
             ).one()
             assert tuple(saved_row) == ("0627124510", 1)
+
+            summary_row = (
+                await conn.execute(
+                    text(
+                        "SELECT admission_stage, admission_year, category, level, branch_code, "
+                        "min_cutoff, max_cutoff, best_merit_rank, closing_merit_rank, round_count "
+                        "FROM branch_cutoff_summary WHERE branch_code = '0627124510'"
+                    )
+                )
+            ).one()
+            assert tuple(summary_row[:5]) == ("I", 2024, "GOPENS", "SL", "0627124510")
+            assert summary_row[5] == cutoff_row[4]
+            assert summary_row[6] == cutoff_row[4]
+            assert tuple(summary_row[7:]) == (500, 500, 1)
     finally:
         await verify_engine.dispose()
 
@@ -148,6 +164,7 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
         db_manager = app.state.db_manager
         async with db_manager.session_factory() as session:
             await session.execute(text("DELETE FROM saved_list_items"))
+            await session.execute(text("DELETE FROM branch_cutoff_summary"))
             await session.execute(text("DELETE FROM admission_cutoffs"))
             await session.execute(text("DELETE FROM branches"))
             await session.execute(text("DELETE FROM colleges"))
@@ -248,6 +265,9 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                 ]
             )
             await session.commit()
+            await session.execute(text(REBUILD_SUMMARY_DELETE_SQL))
+            await session.execute(text(REBUILD_SUMMARY_INSERT_SQL))
+            await session.commit()
 
             # Verify exact DECIMAL(10, 7) precision without float drift
             stored_percentile = (
@@ -344,7 +364,27 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                 "max_cutoff": 99.1234567,
                 "best_merit_rank": 500,
                 "closing_merit_rank": 600,
+                "levels": ["HU_HU", "SL"],
             }
+
+            # Explicit seat level filter narrows aggregation to HU_HU only
+            rec_hu = await client.get(
+                "/recommender/",
+                params={
+                    "percentile": "98.7",
+                    "category": "GOPENS",
+                    "branch": "Computer Engineering",
+                    "division": "Pune Division",
+                    "level": "HU_HU",
+                },
+            )
+            assert rec_hu.status_code == 200
+            assert rec_hu.json()["count"] == 1
+            assert rec_hu.json()["eligible_colleges"][0]["levels"] == ["HU_HU"]
+            assert rec_hu.json()["eligible_colleges"][0]["min_cutoff"] == 98.5
+            assert rec_hu.json()["eligible_colleges"][0]["max_cutoff"] == 98.5
+            assert rec_hu.json()["eligible_colleges"][0]["best_merit_rank"] == 600
+            assert rec_hu.json()["eligible_colleges"][0]["closing_merit_rank"] == 600
 
             # Exact 7-decimal Decimal boundary check: 99.1234566 excludes COEP (99.1234567),
             # whereas 99.1234567 includes COEP.
@@ -559,6 +599,8 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                 "skipped_duplicates": 0,
                 "skipped_limit": 0,
                 "invalid_codes": 1,
+                "invalid_branch_codes": ["INVALID999"],
+                "skipped_limit_branch_codes": [],
             }
 
             bob_saved = (await client.get("/saved-lists/", headers=bob_headers)).json()[
@@ -579,4 +621,6 @@ async def test_mysql_migrations_and_end_to_end_flows() -> None:
                 "skipped_duplicates": 1,
                 "skipped_limit": 0,
                 "invalid_codes": 0,
+                "invalid_branch_codes": [],
+                "skipped_limit_branch_codes": [],
             }
