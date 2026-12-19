@@ -119,3 +119,38 @@ class AdmissionCutoff(Base):
     )
 
     branch: Mapped["Branch"] = relationship(back_populates="cutoffs")
+
+
+class BranchCutoffSummary(Base):
+    """Pre-aggregated per-branch cutoff bounds across CAP rounds."""
+
+    __tablename__ = "branch_cutoff_summary"
+    __table_args__ = (
+        CheckConstraint(
+            "min_cutoff >= 0 AND min_cutoff <= 100 "
+            "AND max_cutoff >= min_cutoff AND max_cutoff <= 100",
+            name="cutoff_range",
+        ),
+        Index(
+            "ix_branch_cutoff_summary_stage_year_level",
+            "admission_stage",
+            "admission_year",
+            "level",
+            "branch_code",
+        ),
+    )
+
+    admission_stage: Mapped[str] = mapped_column(String(5), primary_key=True)
+    admission_year: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    category: Mapped[str] = mapped_column(String(20), primary_key=True)
+    level: Mapped[str] = mapped_column(String(10), primary_key=True)
+    branch_code: Mapped[str] = mapped_column(
+        String(15),
+        ForeignKey("branches.branch_code"),
+        primary_key=True,
+    )
+    min_cutoff: Mapped[Decimal] = mapped_column(Numeric(10, 7), nullable=False)
+    max_cutoff: Mapped[Decimal] = mapped_column(Numeric(10, 7), nullable=False)
+    best_merit_rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    closing_merit_rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    round_count: Mapped[int] = mapped_column(SmallInteger, nullable=False)
