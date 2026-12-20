@@ -2,6 +2,7 @@
 
 Usage (PowerShell):
   uv run python scripts/eval_ai_parser.py --mode basic
+  uv run python scripts/eval_ai_parser.py --mode basic --dataset scripts/eval_queries_holdout.json
   uv run python scripts/eval_ai_parser.py --mode groq --limit 10
   uv run python scripts/eval_ai_parser.py --mode groq --limit 10 --model openai/gpt-oss-120b
 """
@@ -218,15 +219,27 @@ async def run_eval(
             if inst_ok:
                 inst_hits += 1
 
+            exp_branches_excluded: list[str] = expected.get("branches_excluded", [])
+            excluded_hits = [b for b in exp_branches_excluded if b in parsed.branches]
+
+            exp_sort = expected.get("sort_by")
+            sort_ok = exp_sort is None or parsed.sort_by == exp_sort
+
             status_flags = []
             if not pct_ok:
                 status_flags.append(f"pct={parsed.percentile}!={exp_pct}")
+            if exp_cats and any(c not in parsed.categories for c in exp_cats):
+                status_flags.append(f"cats={parsed.categories}!={exp_cats}")
+            if excluded_hits:
+                status_flags.append(f"excluded_present={excluded_hits}")
             if not div_ok:
                 status_flags.append(f"div={parsed.division}!={expected.get('division')}")
             if not inst_ok:
                 status_flags.append(
                     f"inst={parsed.institute_type}!={expected.get('institute_type')}"
                 )
+            if not sort_ok:
+                status_flags.append(f"sort={parsed.sort_by}!={exp_sort}")
             if expected.get("search_is_null") and parsed.search is not None:
                 status_flags.append(f"search_not_null={parsed.search!r}")
             search_contains = expected.get("search_contains")
@@ -268,10 +281,12 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="Limit number of eval queries.")
     parser.add_argument("--model", type=str, default=None, help="Override Groq model ID.")
     parser.add_argument(
+        "--dataset",
         "--queries",
+        dest="queries",
         type=Path,
         default=REPO_ROOT / "scripts" / "eval_queries.json",
-        help="Path to golden query JSON file.",
+        help="Path to golden or holdout query JSON file.",
     )
     args = parser.parse_args()
     exit_code = asyncio.run(

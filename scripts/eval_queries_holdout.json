@@ -1,0 +1,197 @@
+[
+  {
+    "id": "h01",
+    "query": "ninety six point four percentile obc pune computr autonomus",
+    "expected": {
+      "percentile": 96.4,
+      "categories": ["GOBCH", "GOBCS"],
+      "branches_any": ["Computer Engineering", "Computer Science and Engineering"],
+      "division": "Pune Division",
+      "institute_type": "Autonomous"
+    }
+  },
+  {
+    "id": "h02",
+    "query": "around eighty nine point five percent sc girl nagpr mechancal",
+    "expected": {
+      "percentile": 89.5,
+      "categories": ["LSCH", "LSCS"],
+      "branches_any": ["Mechanical Engineering"],
+      "division": "Nagpur Division",
+      "institute_type": null
+    }
+  },
+  {
+    "id": "h03",
+    "query": "best safe cs colleges around 95 open category",
+    "expected": {
+      "percentile": 95.0,
+      "categories": ["GOPENH", "GOPENS"],
+      "branches_any": ["Computer Engineering", "Computer Science and Engineering"],
+      "division": null,
+      "institute_type": null,
+      "sort_by": "min_cutoff_desc"
+    }
+  },
+  {
+    "id": "h04",
+    "query": "cs or it in pune not civil 94.7%ile obc",
+    "expected": {
+      "percentile": 94.7,
+      "categories": ["GOBCH", "GOBCS"],
+      "branches_all_terms": ["Computer Engineering", "Information Technology"],
+      "branches_excluded": ["Civil Engineering"],
+      "division": "Pune Division",
+      "institute_type": null
+    }
+  },
+  {
+    "id": "h05",
+    "query": "bhaiya 97.2 pr aaya hai mumbai me entc ya extc milega kya open se",
+    "expected": {
+      "percentile": 97.2,
+      "categories": ["GOPENH", "GOPENS"],
+      "branches_any": [
+        "Electronics and Telecommunication Engg",
+        "Electronics and Telecommunication",
+        "Electronics & Telecommunication Engineering"
+      ],
+      "division": "Mumbai Division",
+      "institute_type": null
+    }
+  },
+  {
+    "id": "h06",
+    "query": "mala punyat 93.4 percentile var ews madhe comps pahije private college chalel",
+    "expected": {
+      "percentile": 93.4,
+      "categories": ["EWS"],
+      "branches_any": ["Computer Engineering", "Computer Science and Engineering"],
+      "division": "Pune Division",
+      "institute_type": "Un-Aided"
+    }
+  },
+  {
+    "id": "h07",
+    "query": "coep pune computer 99.3%ile",
+    "expected": {
+      "percentile": 99.3,
+      "categories": [],
+      "branches_any": ["Computer Engineering", "Computer Science and Engineering"],
+      "division": null,
+      "institute_type": null,
+      "search_contains": "COEP"
+    }
+  },
+  {
+    "id": "h08",
+    "query": "vjti mumbai entc 98.8%ile obc",
+    "expected": {
+      "percentile": 98.8,
+      "categories": ["GOBCH", "GOBCS"],
+      "branches_any": [
+        "Electronics and Telecommunication Engg",
+        "Electronics and Telecommunication",
+        "Electronics & Telecommunication Engineering"
+      ],
+      "division": null,
+      "institute_type": null,
+      "search_contains": "VJTI"
+    }
+  },
+  {
+    "id": "h09",
+    "query": "closest options near 92.5 for electrical in nasik",
+    "expected": {
+      "percentile": 92.5,
+      "categories": [],
+      "branches_any": ["Electrical Engineering"],
+      "division": "Nashik Division",
+      "institute_type": null,
+      "sort_by": "closest_match"
+    }
+  },
+  {
+    "id": "h10",
+    "query": "87.6%ile elecronics and telecom in sambhaji nagar ladies obc",
+    "expected": {
+      "percentile": 87.6,
+      "categories": ["LOBCH", "LOBCS"],
+      "branches_any": [
+        "Electronics and Telecommunication Engg",
+        "Electronics and Telecommunication",
+        "Electronics & Telecommunication Engineering"
+      ],
+      "division": "Aurangabad Division",
+      "institute_type": null
+    }
+  },
+  {
+    "id": "h11",
+    "query": "scored ninety two percentile want ai and data scince not mechanical mumbai",
+    "expected": {
+      "percentile": 92.0,
+      "categories": [],
+      "branches_any": [
+        "Artificial Intelligence and Data Science",
+        "Artificial Intelligence (AI) and Data Science",
+        "Computer Science and Engineering (Artificial Intelligence and Data Science)"
+      ],
+      "branches_excluded": ["Mechanical Engineering"],
+      "division": "Mumbai Division",
+      "institute_type": null
+    }
+  },
+  {
+    "id": "h12",
+    "query": "got ninety seven point eight in cet tfws pune clg for cyber sec",
+    "expected": {
+      "percentile": 97.8,
+      "categories": ["TFWS"],
+      "branches_any": [
+        "Cyber Security",
+        "Computer Science and Engineering (Cyber Security)"
+      ],
+      "division": "Pune Division",
+      "institute_type": null
+    }
+  },
+  {
+    "id": "h13",
+    "query": "90.1 tile nt-b girl kolhapur chem engg govt",
+    "expected": {
+      "percentile": 90.1,
+      "categories": ["LNT1H", "LNT1S"],
+      "branches_any": ["Chemical Engineering", "Chemical Technology"],
+      "division": "Pune Division",
+      "institute_type": "Government"
+    }
+  },
+  {
+    "id": "h14",
+    "query": "mere paas 84.5 percentile hai sebc boy amravti me civil chahiye not IT",
+    "expected": {
+      "percentile": 84.5,
+      "categories": ["GSEBCH", "GSEBCS"],
+      "branches_any": ["Civil Engineering"],
+      "branches_excluded": ["Information Technology"],
+      "division": "Amravati Division",
+      "institute_type": null
+    }
+  },
+  {
+    "id": "h15",
+    "query": "91 percentile no electrical just instrumentation in thane minority",
+    "expected": {
+      "percentile": 91.0,
+      "categories": [],
+      "branches_any": [
+        "Instrumentation Engineering",
+        "Instrumentation and Control Engineering"
+      ],
+      "branches_excluded": ["Electrical Engineering"],
+      "division": "Mumbai Division",
+      "institute_type": "Minority"
+    }
+  }
+]
