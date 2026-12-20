@@ -129,13 +129,15 @@ def test_system_prompt_budget_and_strict_schema_contract() -> None:
 
     gpt_payload = build_groq_payload("openai/gpt-oss-20b", "96.4%ile pune cs")
     assert gpt_payload["temperature"] == 0
-    assert gpt_payload["max_tokens"] == 800
+    assert gpt_payload["max_completion_tokens"] == 900
+    assert "max_tokens" not in gpt_payload
     assert gpt_payload["reasoning_effort"] == "low"
     assert gpt_payload["response_format"]["json_schema"]["strict"] is True
 
     qwen_payload = build_groq_payload("qwen/qwen3.8-27b", "96.4%ile pune cs")
     assert qwen_payload["temperature"] == 0
     assert qwen_payload["max_tokens"] == 300
+    assert "max_completion_tokens" not in qwen_payload
     assert qwen_payload["reasoning_effort"] == "none"
     assert qwen_payload["response_format"]["json_schema"]["strict"] is False
 
@@ -215,24 +217,45 @@ async def test_groq_fallback_429_to_120b_and_all_fail_to_basic(
         if body["model"] == "openai/gpt-oss-20b":
             return httpx.Response(
                 status_code=400,
-                json={"error": {"code": "json_validate_failed", "message": "bad json"}},
+                json={
+                    "error": {
+                        "code": "json_validate_failed",
+                        "type": "invalid_request_error",
+                        "message": "bad json echoing 'OBC girl Mumbai' and gsk_leaked_msg",
+                    }
+                },
             )
         if body["model"] == "openai/gpt-oss-120b":
-            raise httpx.ReadTimeout("timeout")
-        return httpx.Response(status_code=503, json={"error": {"message": "unavailable"}})
+            return httpx.Response(
+                status_code=200,
+                json={"choices": [{"finish_reason": "length", "message": {"content": ""}}]},
+            )
+        return httpx.Response(
+            status_code=503,
+            json={"error": {"code": "service_unavailable", "type": "server_error"}},
+        )
 
     cache = AiSearchCache()
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler_all_fail)) as http:
-        service = AiSearchService(
-            catalog_repository=catalog_repo,
-            groq_client=GroqClient(client=http),
-            cache=cache,
-        )
-        fallback = await service.parse_query(
-            AsyncMock(),
-            "94.5%ile OBC girl Mumbai CS",
-            settings=settings,
-        )
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler_all_fail)) as http:
+            service = AiSearchService(
+                catalog_repository=catalog_repo,
+                groq_client=GroqClient(client=http),
+                cache=cache,
+            )
+            fallback = await service.parse_query(
+                AsyncMock(),
+                "94.5%ile OBC girl Mumbai CS",
+                settings=settings,
+            )
+
+    fail_logs = " ".join(rec.getMessage() for rec in caplog.records)
+    assert "error_code=json_validate_failed error_type=invalid_request_error" in fail_logs
+    assert "status=empty_content finish_reason=length" in fail_logs
+    assert "error_code=service_unavailable error_type=server_error" in fail_logs
+    assert "gsk_leaked_msg" not in fail_logs
+    assert "OBC girl Mumbai" not in fail_logs
 
     assert attempt_models == settings.GROQ_MODELS
     assert fallback.source == "basic"
