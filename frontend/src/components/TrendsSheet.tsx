@@ -3,13 +3,18 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { fetchTrends } from "../api/client";
 import type { EligibleCollege, TrendPoint } from "../api/types";
-import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
+import {
+  decodeCategory,
+  decodeSeatLevel,
+  resolveEffectiveCategories,
+} from "../lib/categoryLabels";
 import { formatPercentile } from "../lib/formatters";
 import { CutoffLineChart, type CutoffSeries, type SeriesMarker } from "./CutoffLineChart";
 
 interface TrendsSheetProps {
   college: EligibleCollege | null;
   submittedCategory: string;
+  submittedCategories?: readonly string[];
   submittedLevel?: string;
   submittedPercentile: number;
   onClose: () => void;
@@ -104,14 +109,29 @@ export function buildRoundSeriesForLevel(points: readonly TrendPoint[]): {
 export function TrendsSheet({
   college,
   submittedCategory,
+  submittedCategories = [],
   submittedLevel = "All",
   submittedPercentile,
   onClose,
 }: TrendsSheetProps) {
-  const queryCategory = submittedCategory === "All" ? "GOPENS" : submittedCategory;
+  const { effectiveCategories, usedDefaultFallback } = useMemo(
+    () => resolveEffectiveCategories(submittedCategories, submittedCategory),
+    [submittedCategories, submittedCategory],
+  );
+  const categoriesKey = effectiveCategories.join("|");
+  const [categorySelection, setCategorySelection] = useState<{ key: string; category: string }>({
+    key: categoriesKey,
+    category: effectiveCategories[0] ?? "GOPENS",
+  });
+  const queryCategory =
+    categorySelection.key === categoriesKey &&
+    effectiveCategories.includes(categorySelection.category)
+      ? categorySelection.category
+      : (effectiveCategories[0] ?? "GOPENS");
+
   const branchCode = college?.branch_code ?? "";
   const preferredLevel = submittedLevel !== "All" ? submittedLevel : "";
-  const selectionKey = `${branchCode}::${preferredLevel}`;
+  const selectionKey = `${branchCode}::${preferredLevel}::${queryCategory}`;
 
   const trendsQuery = useQuery({
     queryKey: ["trends", branchCode, queryCategory],
@@ -201,14 +221,53 @@ export function TrendsSheet({
         </div>
 
         <div className="flex-1 space-y-5 px-4 py-5 sm:px-6">
-          <div className="border-l-2 border-accent bg-recessed/70 px-3.5 py-2.5 text-[13px] text-ink-secondary">
-            Closing cutoffs across past CAP rounds for{" "}
-            <span className="font-semibold text-ink">{categoryInfo.displayText}</span>
-            {submittedCategory === "All" && (
-              <span> (showing General Open State Level when &ldquo;All&rdquo; is selected)</span>
-            )}
-            .
+          <div className="space-y-1 border-l-2 border-accent bg-recessed/70 px-3.5 py-2.5 text-[13px] text-ink-secondary">
+            <p>
+              Closing cutoffs across past CAP rounds for{" "}
+              <span className="font-semibold text-ink">{categoryInfo.displayText}</span>
+              {usedDefaultFallback && (
+                <span> (showing General Open State Level when &ldquo;All&rdquo; is selected)</span>
+              )}
+              .
+            </p>
+            <p className="text-[12px] text-ink-muted">
+              Explorer shows latest 2 years · Chart shows all available years for the selected seat
+              level &amp; category.
+            </p>
           </div>
+
+          {effectiveCategories.length > 1 && (
+            <div>
+              <div className="mb-2 text-[11.5px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
+                Category
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Category">
+                {effectiveCategories.map((code) => {
+                  const info = decodeCategory(code);
+                  const active = code === queryCategory;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setCategorySelection({ key: categoriesKey, category: code })}
+                      className={`min-h-[40px] rounded-[4px] border px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                        active
+                          ? "border-accent bg-accent-tint text-accent"
+                          : "border-rule-strong bg-surface text-ink-secondary hover:bg-hover hover:text-ink"
+                      }`}
+                    >
+                      <span className="font-mono">{info.code}</span>
+                      {info.shortLabel && info.shortLabel !== info.code && (
+                        <span> · {info.shortLabel}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {trendsQuery.isLoading ? (
             <div className="space-y-3" aria-busy="true">

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { decodeCategory, decodeSeatLevel } from "../categoryLabels";
+import {
+  decodeCategory,
+  decodeSeatLevel,
+  resolveEffectiveCategories,
+} from "../categoryLabels";
 
 describe("decodeCategory", () => {
   it("decodes All and ALL consistently", () => {
@@ -39,6 +43,28 @@ describe("decodeCategory", () => {
       "Defence (Common Reserved) NT1 — State Level (DEFRNT1SS)",
     );
     expect(decodeCategory("CUSTOM99").displayText).toBe("CUSTOM99");
+  });
+
+  it("decodes short readable category labels and resolves effective categories accurately", () => {
+    expect(decodeCategory("GVJS").shortLabel).toBe("VJ State");
+    expect(decodeCategory("GVJH").shortLabel).toBe("VJ Home Univ.");
+    expect(decodeCategory("GOPENS").shortLabel).toBe("Open State");
+    expect(decodeCategory("LOBCH").shortLabel).toBe("Ladies OBC Home Univ.");
+    expect(decodeCategory("TFWS").shortLabel).toBe("Fee Waiver");
+    expect(decodeCategory("CUSTOM99").shortLabel).toBe("CUSTOM99");
+
+    expect(resolveEffectiveCategories(["GVJH", "GVJS"], "All")).toEqual({
+      effectiveCategories: ["GVJH", "GVJS"],
+      usedDefaultFallback: false,
+    });
+    expect(resolveEffectiveCategories([], "LOBCH")).toEqual({
+      effectiveCategories: ["LOBCH"],
+      usedDefaultFallback: false,
+    });
+    expect(resolveEffectiveCategories([], "All")).toEqual({
+      effectiveCategories: ["GOPENS"],
+      usedDefaultFallback: true,
+    });
   });
 
   it("decodes seat allocation levels", () => {

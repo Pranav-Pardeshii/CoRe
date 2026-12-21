@@ -1235,4 +1235,118 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
       expect(window.location.search).not.toContain("categories=");
     });
   });
+
+  it("uses submittedCategories (never GOPENS) and switches categories in TrendsSheet and CompareDrawer", async () => {
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      const isGvjs = url.includes("category=GVJS");
+      const percentile = isGvjs ? 98.4123456 : 97.654321;
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            branch_code: url.includes("0301224510") ? "0301224510" : "0600624510",
+            count: 1,
+            trends: [{ year: 2025, round: 1, level: "SL", percentile }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container: trendsContainer, unmount: unmountTrends } = render(
+      <QueryClientProvider client={qc}>
+        <TrendsSheet
+          college={{
+            college: "COEP Technological University",
+            branch: "Mechanical Engineering",
+            branch_code: "0600624510",
+            min_cutoff: 97.5,
+            max_cutoff: 98.5,
+          }}
+          submittedCategory="All"
+          submittedCategories={["GVJH", "GVJS"]}
+          submittedPercentile={99.0}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("97.6543210")).toBeInTheDocument();
+    });
+    expect(requestedUrls[0]).toContain("category=GVJH");
+    expect(requestedUrls.some((u) => u.includes("category=GOPENS"))).toBe(false);
+    expect(
+      screen.getByText(/Explorer shows latest 2 years · Chart shows all available years/i),
+    ).toBeInTheDocument();
+
+    // Switch to GVJS tab
+    fireEvent.click(screen.getByRole("tab", { name: /GVJS · VJ State/i }));
+    await waitFor(() => {
+      expect(screen.getByText("98.4123456")).toBeInTheDocument();
+    });
+    expect(requestedUrls.some((u) => u.includes("category=GVJS"))).toBe(true);
+    expect(trendsContainer.textContent ?? "").not.toMatch(
+      /\b(FastAPI|API|backend|server|MySQL|database|SQL|JSON|JWT|token|endpoint|ECS|AWS|401|404|500|502|503)\b/i,
+    );
+    unmountTrends();
+
+    // CompareDrawer check
+    requestedUrls.length = 0;
+    const compareQc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container: compareContainer } = render(
+      <QueryClientProvider client={compareQc}>
+        <CompareDrawer
+          open
+          colleges={[
+            {
+              college: "COEP Technological University",
+              college_code: "06006",
+              branch: "Mechanical Engineering",
+              branch_code: "0600624510",
+              min_cutoff: 97.5,
+              max_cutoff: 98.5,
+            },
+            {
+              college: "VJTI Mumbai",
+              college_code: "03012",
+              branch: "Mechanical Engineering",
+              branch_code: "0301224510",
+              min_cutoff: 97.1,
+              max_cutoff: 98.2,
+            },
+          ]}
+          submittedCategory="All"
+          submittedCategories={["GVJH", "GVJS"]}
+          submittedPercentile={99.0}
+          onClose={vi.fn()}
+          onRemoveCollege={vi.fn()}
+          onToggleSave={vi.fn()}
+          getSavedMatch={() => null}
+          savingBranchCode={null}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(requestedUrls.filter((u) => u.includes("category=GVJH")).length).toBe(2);
+    });
+    expect(requestedUrls.some((u) => u.includes("category=GOPENS"))).toBe(false);
+    expect(
+      screen.getByText(/Explorer shows latest 2 years · Chart shows all available years/i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Category$/i), { target: { value: "GVJS" } });
+    await waitFor(() => {
+      expect(requestedUrls.filter((u) => u.includes("category=GVJS")).length).toBe(2);
+    });
+    expect(compareContainer.textContent ?? "").not.toMatch(
+      /\b(FastAPI|API|backend|server|MySQL|database|SQL|JSON|JWT|token|endpoint|ECS|AWS|401|404|500|502|503)\b/i,
+    );
+  });
+
 });

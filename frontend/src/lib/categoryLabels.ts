@@ -38,6 +38,34 @@ const STANDALONE: Readonly<Record<string, string>> = {
   AI: "All India Quota",
 };
 
+const SHORT_PREFIXES: Readonly<Record<string, string>> = {
+  PWDR: "PWD Res.",
+  DEFR: "Defence Res.",
+  PWD: "PWD",
+  DEF: "Defence",
+  G: "",
+  L: "Ladies",
+};
+
+const SHORT_SUFFIXES: Readonly<Record<string, string>> = {
+  SS: "State",
+  S: "State",
+  H: "Home Univ.",
+  O: "Other Univ.",
+};
+
+const STANDALONE_SHORT: Readonly<Record<string, string>> = {
+  TFWS: "Fee Waiver",
+  EWS: "Econ. Weaker",
+  EWSS: "EWS State",
+  ORPHAN: "Orphan",
+  ORPHANI: "Orphan Inst.",
+  ORPHANN: "Orphan Non-Inst.",
+  ORPHANS: "Orphan State",
+  MI: "Minority",
+  AI: "All India",
+};
+
 const LEVEL_LABELS: Readonly<Record<string, string>> = {
   SL: "State Level",
   HU_HU: "Home University (Home Seat)",
@@ -49,6 +77,7 @@ const LEVEL_LABELS: Readonly<Record<string, string>> = {
 export interface DecodedCategory {
   code: string;
   label: string;
+  shortLabel: string;
   displayText: string;
 }
 
@@ -59,13 +88,14 @@ export interface DecodedCategory {
 export function decodeCategory(rawCode: string): DecodedCategory {
   const cleaned = rawCode.trim();
   if (!cleaned) {
-    return { code: rawCode, label: "Unknown Category", displayText: rawCode };
+    return { code: rawCode, label: "Unknown Category", shortLabel: rawCode, displayText: rawCode };
   }
 
   if (cleaned.toLowerCase() === "all") {
     return {
       code: "All",
       label: "All Categories",
+      shortLabel: "All Categories",
       displayText: "All Categories (All)",
     };
   }
@@ -75,23 +105,28 @@ export function decodeCategory(rawCode: string): DecodedCategory {
     return {
       code: cleaned,
       label: standaloneLabel,
+      shortLabel: STANDALONE_SHORT[cleaned] ?? standaloneLabel,
       displayText: `${standaloneLabel} (${cleaned})`,
     };
   }
 
   let remaining = cleaned;
+  let prefixCodeMatched: string | null = null;
   let prefixLabel: string | null = null;
   for (const [prefixCode, label] of PREFIXES) {
     if (remaining.startsWith(prefixCode)) {
+      prefixCodeMatched = prefixCode;
       prefixLabel = label;
       remaining = remaining.slice(prefixCode.length);
       break;
     }
   }
 
+  let suffixCodeMatched: string | null = null;
   let suffixLabel: string | null = null;
   for (const [suffixCode, label] of SUFFIXES) {
     if (remaining.endsWith(suffixCode) && remaining.length > suffixCode.length) {
+      suffixCodeMatched = suffixCode;
       suffixLabel = label;
       remaining = remaining.slice(0, -suffixCode.length);
       break;
@@ -108,18 +143,25 @@ export function decodeCategory(rawCode: string): DecodedCategory {
 
   if (prefixLabel && middleLabel && suffixLabel) {
     const label = `${prefixLabel} ${middleLabel} — ${suffixLabel}`;
+    const shortPrefix = prefixCodeMatched ? (SHORT_PREFIXES[prefixCodeMatched] ?? "") : "";
+    const shortSuffix = suffixCodeMatched ? (SHORT_SUFFIXES[suffixCodeMatched] ?? "") : "";
+    const shortLabel = [shortPrefix, middleLabel, shortSuffix].filter(Boolean).join(" ");
     return {
       code: cleaned,
       label,
+      shortLabel,
       displayText: `${label} (${cleaned})`,
     };
   }
 
   if (prefixLabel && middleLabel) {
     const label = `${prefixLabel} ${middleLabel}`;
+    const shortPrefix = prefixCodeMatched ? (SHORT_PREFIXES[prefixCodeMatched] ?? "") : "";
+    const shortLabel = [shortPrefix, middleLabel].filter(Boolean).join(" ");
     return {
       code: cleaned,
       label,
+      shortLabel,
       displayText: `${label} (${cleaned})`,
     };
   }
@@ -127,7 +169,34 @@ export function decodeCategory(rawCode: string): DecodedCategory {
   return {
     code: cleaned,
     label: cleaned,
+    shortLabel: cleaned,
     displayText: cleaned,
+  };
+}
+
+export function resolveEffectiveCategories(
+  submittedCategories: readonly string[] | undefined,
+  submittedCategory: string,
+): { effectiveCategories: string[]; usedDefaultFallback: boolean } {
+  const cleanedMulti = (submittedCategories ?? [])
+    .map((c) => c.trim())
+    .filter((c) => c.length > 0 && c.toLowerCase() !== "all");
+  if (cleanedMulti.length > 0) {
+    return {
+      effectiveCategories: Array.from(new Set(cleanedMulti)),
+      usedDefaultFallback: false,
+    };
+  }
+  const cleanedSingle = submittedCategory.trim();
+  if (cleanedSingle && cleanedSingle.toLowerCase() !== "all") {
+    return {
+      effectiveCategories: [cleanedSingle],
+      usedDefaultFallback: false,
+    };
+  }
+  return {
+    effectiveCategories: ["GOPENS"],
+    usedDefaultFallback: true,
   };
 }
 

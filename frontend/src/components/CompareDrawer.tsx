@@ -1,9 +1,13 @@
 import { useQueries } from "@tanstack/react-query";
 import { Bookmark, BookmarkCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchTrends } from "../api/client";
 import type { EligibleCollege, SavedListItem } from "../api/types";
-import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
+import {
+  decodeCategory,
+  decodeSeatLevel,
+  resolveEffectiveCategories,
+} from "../lib/categoryLabels";
 import {
   assessCutoffMargin,
   formatInstituteStatus,
@@ -16,6 +20,7 @@ interface CompareDrawerProps {
   open: boolean;
   colleges: readonly EligibleCollege[];
   submittedCategory: string;
+  submittedCategories?: readonly string[];
   submittedLevel?: string;
   submittedPercentile: number;
   onClose: () => void;
@@ -67,6 +72,7 @@ export function CompareDrawer({
   open,
   colleges,
   submittedCategory,
+  submittedCategories = [],
   submittedLevel = "All",
   submittedPercentile,
   onClose,
@@ -75,7 +81,21 @@ export function CompareDrawer({
   getSavedMatch,
   savingBranchCode,
 }: CompareDrawerProps) {
-  const queryCategory = submittedCategory === "All" ? "GOPENS" : submittedCategory;
+  const { effectiveCategories, usedDefaultFallback } = useMemo(
+    () => resolveEffectiveCategories(submittedCategories, submittedCategory),
+    [submittedCategories, submittedCategory],
+  );
+  const categoriesKey = effectiveCategories.join("|");
+  const [categorySelection, setCategorySelection] = useState<{ key: string; category: string }>({
+    key: categoriesKey,
+    category: effectiveCategories[0] ?? "GOPENS",
+  });
+  const queryCategory =
+    categorySelection.key === categoriesKey &&
+    effectiveCategories.includes(categorySelection.category)
+      ? categorySelection.category
+      : (effectiveCategories[0] ?? "GOPENS");
+
   const preferredLevel = submittedLevel !== "All" ? submittedLevel : "";
   const categoryInfo = decodeCategory(queryCategory);
 
@@ -208,18 +228,56 @@ export function CompareDrawer({
         </div>
 
         <div className="flex-1 space-y-5 px-4 py-5 sm:px-6">
-          <div className="border-l-2 border-accent bg-recessed/70 px-3.5 py-2.5 text-[13px] text-ink-secondary">
-            Comparing closing cutoffs for{" "}
-            <span className="font-semibold text-ink">{categoryInfo.displayText}</span>
-            {submittedCategory === "All" && (
-              <span> (showing General Open State Level when &ldquo;All&rdquo; is selected)</span>
-            )}
-            .
+          <div className="space-y-1 border-l-2 border-accent bg-recessed/70 px-3.5 py-2.5 text-[13px] text-ink-secondary">
+            <p>
+              Comparing closing cutoffs for{" "}
+              <span className="font-semibold text-ink">{categoryInfo.displayText}</span>
+              {usedDefaultFallback && (
+                <span> (showing General Open State Level when &ldquo;All&rdquo; is selected)</span>
+              )}
+              .
+            </p>
+            <p className="text-[12px] text-ink-muted">
+              Explorer shows latest 2 years · Chart shows all available years for the selected seat
+              level &amp; category.
+            </p>
           </div>
 
-          {/* Year and Seat Level controls */}
-          {(availableYears.length > 0 || availableLevels.length > 0) && (
+          {/* Category, Year and Seat Level controls */}
+          {(effectiveCategories.length > 1 ||
+            availableYears.length > 0 ||
+            availableLevels.length > 0) && (
             <div className="flex flex-wrap items-center gap-4">
+              {effectiveCategories.length > 1 && (
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="compare-category-select"
+                    className="text-[12px] font-semibold tracking-[0.04em] text-ink-muted uppercase"
+                  >
+                    Category
+                  </label>
+                  <select
+                    id="compare-category-select"
+                    value={queryCategory}
+                    onChange={(e) =>
+                      setCategorySelection({ key: categoriesKey, category: e.target.value })
+                    }
+                    className="min-h-[38px] rounded-[4px] border border-rule-strong bg-surface px-2.5 py-1 text-[13px] font-medium text-ink"
+                  >
+                    {effectiveCategories.map((code) => {
+                      const info = decodeCategory(code);
+                      return (
+                        <option key={code} value={code}>
+                          {info.shortLabel && info.shortLabel !== info.code
+                            ? `${info.code} · ${info.shortLabel}`
+                            : info.code}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
+
               {availableYears.length > 0 && (
                 <div className="flex items-center gap-2">
                   <label

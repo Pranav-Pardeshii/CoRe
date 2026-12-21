@@ -570,6 +570,7 @@ export function App() {
       <TrendsSheet
         college={trendsCollege}
         submittedCategory={filters.category}
+        submittedCategories={filters.categories}
         submittedLevel={filters.level}
         submittedPercentile={filters.percentile}
         onClose={() => setTrendsCollege(null)}
@@ -579,6 +580,7 @@ export function App() {
         open={compareDrawerOpen}
         colleges={comparedColleges}
         submittedCategory={filters.category}
+        submittedCategories={filters.categories}
         submittedLevel={filters.level}
         submittedPercentile={filters.percentile}
         onClose={() => setCompareDrawerOpen(false)}
