@@ -84,6 +84,37 @@ function SkeletonRows() {
   );
 }
 
+const MAX_SUBTITLE_BRANCHES = 2;
+const MAX_SUBTITLE_CATEGORIES = 3;
+
+function formatBranchesSubtitle(filters: ExplorerFilters): string {
+  if (filters.branches.length > MAX_SUBTITLE_BRANCHES) {
+    const shown = filters.branches.slice(0, MAX_SUBTITLE_BRANCHES).join(", ");
+    return `${shown} +${filters.branches.length - MAX_SUBTITLE_BRANCHES} more`;
+  }
+  if (filters.branches.length > 0) {
+    return filters.branches.join(", ");
+  }
+  return filters.branch !== "All" ? filters.branch : "";
+}
+
+function formatCategoriesSubtitle(
+  filters: ExplorerFilters,
+  decodedCategoryDisplayText: string,
+): string {
+  if (filters.categories.length > MAX_SUBTITLE_CATEGORIES) {
+    const shown = filters.categories.slice(0, MAX_SUBTITLE_CATEGORIES).join(", ");
+    return `${shown} +${filters.categories.length - MAX_SUBTITLE_CATEGORIES} more`;
+  }
+  if (filters.categories.length > 1) {
+    return filters.categories.join(", ");
+  }
+  if (filters.categories.length === 1) {
+    return decodeCategory(filters.categories[0]!).displayText;
+  }
+  return decodedCategoryDisplayText;
+}
+
 export function CollegeResults({
   filters,
   colleges,
@@ -117,7 +148,7 @@ export function CollegeResults({
   }
 
   return (
-    <section ref={resultsTopRef} aria-label="Eligible colleges" className="mt-4">
+    <section ref={resultsTopRef} aria-label="Eligible colleges" className="mt-3">
       <div className="rounded-[6px] border border-rule-strong bg-surface">
         {/* Ledger Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-recessed px-4 py-3">
@@ -138,16 +169,13 @@ export function CollegeResults({
               )}
             </div>
             <p className="mt-0.5 text-[12.5px] text-ink-secondary">
-              {filters.categories.length > 1
-                ? filters.categories.join(", ")
-                : decodedCategory.displayText}
+              {formatCategoriesSubtitle(filters, decodedCategory.displayText)}
               {filters.division !== "All" ? ` · ${filters.division}` : ""}
               {filters.level !== "All" ? ` · ${decodeSeatLevel(filters.level)}` : ""}
-              {filters.branches.length > 1
-                ? ` · ${filters.branches.join(", ")}`
-                : filters.branch !== "All"
-                  ? ` · ${filters.branch}`
-                  : ""}
+              {(() => {
+                const branchSummary = formatBranchesSubtitle(filters);
+                return branchSummary ? ` · ${branchSummary}` : "";
+              })()}
               {filters.instituteType !== "All" ? ` · ${filters.instituteType}` : ""}
               {filters.search.trim() ? ` · "${filters.search.trim()}"` : ""}
               {totalCount > 0 ? ` · Showing ${startRank}–${endRank}` : ""}

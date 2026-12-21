@@ -1161,7 +1161,7 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     fireEvent.change(input, {
       target: { value: "96.4 percentile, OBC male from Pune, CS or IT autonomous" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Parse & Search/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
 
     await waitFor(() => {
       expect(
@@ -1173,7 +1173,9 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     const smartSection = screen.getByRole("region", { name: /Smart search/i });
     expect(within(smartSection).getByText("96.4%ile")).toBeInTheDocument();
     expect(within(smartSection).getByText("GOBCH")).toBeInTheDocument();
+    expect(within(smartSection).getByText(/OBC Home Univ\./i)).toBeInTheDocument();
     expect(within(smartSection).getByText("GOBCS")).toBeInTheDocument();
+    expect(within(smartSection).getByText(/OBC State/i)).toBeInTheDocument();
     expect(within(smartSection).getByText("Computer Engineering")).toBeInTheDocument();
     expect(within(smartSection).getByText("Information Technology")).toBeInTheDocument();
     expect(within(smartSection).getByText("Autonomous")).toBeInTheDocument();
@@ -1349,4 +1351,120 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     );
   });
 
+  it("shows '{N} selected' and suppresses 'All' warning in FilterBar when multi-value categories/branches are active", () => {
+    render(
+      <FilterBar
+        catalog={{
+          categories: ["GOPENS", "GVJH", "GVJS"],
+          branches: ["Mechanical Engineering", "Civil Engineering", "Electrical Engineering"],
+          divisions: ["Pune Division"],
+          years: [2025, 2026],
+          levels: ["SL"],
+          institute_types: ["Autonomous"],
+        }}
+        catalogLoading={false}
+        catalogError={null}
+        onRetryCatalog={vi.fn()}
+        activeFilters={{
+          percentileText: "99",
+          percentile: 99,
+          category: "All",
+          categories: ["GVJH", "GVJS"],
+          branch: "All",
+          branches: ["Mechanical Engineering", "Civil Engineering", "Electrical Engineering"],
+          division: "All",
+          level: "All",
+          search: "",
+          instituteType: "All",
+          sortBy: "max_cutoff_desc",
+          page: 1,
+          pageSize: 10,
+        }}
+        onApplyFilters={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText(/mixes General, Reserved/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Seat Category/i })).toHaveTextContent("2 selected");
+    expect(screen.getByRole("button", { name: /Engineering Branch/i })).toHaveTextContent(
+      "3 selected",
+    );
+  });
+
+  it("collapses manual controls behind Edit filters in the unified card, expands cleanly, and truncates long branch lists", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "?percentile=99&category=All&categories=GVJH&categories=GVJS&branches=Branch+1&branches=Branch+2&branches=Branch+3&branches=Branch+4",
+    );
+
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/catalog/filters")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              categories: ["GOPENS", "GVJH", "GVJS"],
+              branches: ["Branch 1", "Branch 2", "Branch 3", "Branch 4"],
+              divisions: ["Pune Division"],
+              years: [2026, 2025],
+              levels: ["SL"],
+              institute_types: ["Autonomous"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/recommender/")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ count: 0, eligible_colleges: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    // Manual dropdowns start collapsed behind Edit filters
+    const editBtn = await screen.findByRole("button", { name: /Edit filters/i });
+    expect(editBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /Find Colleges/i })).not.toBeInTheDocument();
+
+    // Branch chips cap at 3 + "+1 more" toggle; CollegeResults subtitle caps at 2 + "+2 more"
+    const smartSection = screen.getByRole("region", { name: /Smart search/i });
+    expect(within(smartSection).getByText(/VJ Home Univ\./i)).toBeInTheDocument();
+    expect(within(smartSection).getByText(/VJ State/i)).toBeInTheDocument();
+    expect(within(smartSection).getByRole("button", { name: /\+1 more/i })).toBeInTheDocument();
+    expect(screen.getByText(/Branch 1, Branch 2 \+2 more/i)).toBeInTheDocument();
+
+    // Expanding Edit filters shows manual dropdowns with honest "2 selected" and "4 selected"
+    fireEvent.click(editBtn);
+    expect(editBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Find Colleges/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Seat Category/i })).toHaveTextContent("2 selected");
+    expect(screen.getByRole("button", { name: /Engineering Branch/i })).toHaveTextContent(
+      "4 selected",
+    );
+    expect(screen.queryByText(/mixes General, Reserved/i)).not.toBeInTheDocument();
+
+    // Expand "+1 more" branch chip
+    fireEvent.click(within(smartSection).getByRole("button", { name: /\+1 more/i }));
+    expect(within(smartSection).getByText("Branch 4")).toBeInTheDocument();
+
+    // Zero banned jargon anywhere in rendered output
+    expect(container.textContent ?? "").not.toMatch(
+      /\b(FastAPI|API|backend|server|MySQL|database|SQL|JSON|JWT|token|endpoint|ECS|AWS|401|404|500|502|503)\b/i,
+    );
+  });
 });

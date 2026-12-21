@@ -11,6 +11,7 @@ export interface SelectOption {
 interface SearchableSelectProps {
   label: string;
   value: string;
+  overrideLabel?: string;
   options: readonly SelectOption[];
   onChange: (value: string) => void;
   searchPlaceholder?: string;
@@ -20,6 +21,7 @@ interface SearchableSelectProps {
 export function SearchableSelect({
   label,
   value,
+  overrideLabel,
   options,
   onChange,
   searchPlaceholder = "Type to filter…",
@@ -56,7 +58,9 @@ export function SearchableSelect({
     setOpen((prev) => {
       const next = !prev;
       if (next) {
-        const selectedIdx = options.findIndex((opt) => opt.value === value);
+        const selectedIdx = overrideLabel
+          ? 0
+          : options.findIndex((opt) => opt.value === value);
         setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
       }
       return next;
@@ -177,12 +181,18 @@ export function SearchableSelect({
         className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[6px] border border-rule-strong bg-surface px-3 py-2 text-left text-[14px] text-ink transition-colors hover:bg-hover disabled:opacity-60"
       >
         <span className="flex min-w-0 items-center gap-2">
-          {selectedOption.code && (
-            <span className="shrink-0 rounded-[4px] bg-recessed px-1.5 py-0.5 font-mono text-[12px] font-medium text-ink">
-              {selectedOption.code}
-            </span>
+          {overrideLabel ? (
+            <span className="truncate font-semibold text-accent">{overrideLabel}</span>
+          ) : (
+            <>
+              {selectedOption.code && (
+                <span className="shrink-0 rounded-[4px] bg-recessed px-1.5 py-0.5 font-mono text-[12px] font-medium text-ink">
+                  {selectedOption.code}
+                </span>
+              )}
+              <span className="truncate font-medium">{selectedOption.label}</span>
+            </>
           )}
-          <span className="truncate font-medium">{selectedOption.label}</span>
         </span>
         <ChevronDown
           size={16}
@@ -236,7 +246,7 @@ export function SearchableSelect({
               </li>
             ) : (
               filteredOptions.map((opt, idx) => {
-                const isSelected = opt.value === value;
+                const isSelected = !overrideLabel && opt.value === value;
                 const isActive = idx === activeIndex;
                 return (
                   <li

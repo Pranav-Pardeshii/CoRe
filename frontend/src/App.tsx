@@ -41,6 +41,7 @@ export function App() {
   );
   const [savingBranchCode, setSavingBranchCode] = useState<string | null>(null);
   const [smartSearchMeta, setSmartSearchMeta] = useState<SmartSearchMeta | null>(null);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const hasSyncedCatalogDefault = useRef(false);
   const prevCategoryKeyRef = useRef(
     `${filters.category}|${filters.categories.join(",")}`,
@@ -276,6 +277,7 @@ export function App() {
         sortBy: parsed.sort_by !== "max_cutoff_desc",
       },
     });
+    setFiltersExpanded(false);
   }
 
   function handleRemoveSmartChip(
@@ -349,11 +351,11 @@ export function App() {
               categories:
                 prev.appliedFields.categories &&
                 next.category === filters.category &&
-                next.categories.length === filters.categories.length,
+                next.categories.join("|") === filters.categories.join("|"),
               branches:
                 prev.appliedFields.branches &&
                 next.branch === filters.branch &&
-                next.branches.length === filters.branches.length,
+                next.branches.join("|") === filters.branches.join("|"),
               division: prev.appliedFields.division && next.division === filters.division,
               level: prev.appliedFields.level && next.level === filters.level,
               instituteType:
@@ -365,6 +367,22 @@ export function App() {
         : null,
     );
   }
+
+  const defaultCategory = catalogQuery.data
+    ? catalogQuery.data.categories.includes("GOPENS")
+      ? "GOPENS"
+      : "All"
+    : "GOPENS";
+
+  const activeFilterCount =
+    (filters.percentile !== 95 ? 1 : 0) +
+    (filters.categories.length > 0 || filters.category !== defaultCategory ? 1 : 0) +
+    (filters.branches.length > 0 || filters.branch !== "All" ? 1 : 0) +
+    (filters.division !== "All" ? 1 : 0) +
+    (filters.level !== "All" ? 1 : 0) +
+    (filters.instituteType !== "All" ? 1 : 0) +
+    (filters.search.trim() ? 1 : 0) +
+    (filters.sortBy !== "max_cutoff_desc" ? 1 : 0);
 
   const catalogErrorMessage =
     catalogQuery.error instanceof Error ? catalogQuery.error.message : null;
@@ -432,24 +450,39 @@ export function App() {
 
         {activeView === "explorer" ? (
           <>
-            <SmartSearchBar
-              filters={filters}
-              meta={smartSearchMeta}
-              onParsedResult={handleSmartParsedResult}
-              onRemoveChip={handleRemoveSmartChip}
-              onDismissNotice={() =>
-                setSmartSearchMeta((prev) => (prev ? { ...prev, clarifications: [] } : null))
-              }
-            />
+            <section
+              aria-label="Smart search"
+              className="no-print rounded-[6px] border border-rule-strong bg-surface"
+            >
+              <SmartSearchBar
+                embedded
+                filters={filters}
+                meta={smartSearchMeta}
+                defaultCategory={defaultCategory}
+                filtersExpanded={filtersExpanded}
+                activeFilterCount={activeFilterCount}
+                onToggleFilters={() => setFiltersExpanded((prev) => !prev)}
+                onParsedResult={handleSmartParsedResult}
+                onRemoveChip={handleRemoveSmartChip}
+                onDismissNotice={() =>
+                  setSmartSearchMeta((prev) => (prev ? { ...prev, clarifications: [] } : null))
+                }
+              />
 
-            <FilterBar
-              catalog={catalogQuery.data}
-              catalogLoading={catalogQuery.isLoading}
-              catalogError={catalogErrorMessage}
-              onRetryCatalog={() => void catalogQuery.refetch()}
-              activeFilters={filters}
-              onApplyFilters={handleApplyManualFilters}
-            />
+              {filtersExpanded && (
+                <div className="border-t border-rule">
+                  <FilterBar
+                    embedded
+                    catalog={catalogQuery.data}
+                    catalogLoading={catalogQuery.isLoading}
+                    catalogError={catalogErrorMessage}
+                    onRetryCatalog={() => void catalogQuery.refetch()}
+                    activeFilters={filters}
+                    onApplyFilters={handleApplyManualFilters}
+                  />
+                </div>
+              )}
+            </section>
 
             <CollegeResults
               filters={filters}

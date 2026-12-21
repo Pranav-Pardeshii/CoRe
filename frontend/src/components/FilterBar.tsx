@@ -13,6 +13,7 @@ interface FilterBarProps {
   onRetryCatalog: () => void;
   activeFilters: ExplorerFilters;
   onApplyFilters: (next: ExplorerFilters) => void;
+  embedded?: boolean;
 }
 
 const PRIORITY_CATEGORIES = ["GOPENS", "GOPENH", "GOBCS", "GOBCH", "LOPENS", "LOPENH", "TFWS", "EWS"];
@@ -30,10 +31,13 @@ export function FilterBar({
   onRetryCatalog,
   activeFilters,
   onApplyFilters,
+  embedded = false,
 }: FilterBarProps) {
   const [draftPercentile, setDraftPercentile] = useState(activeFilters.percentileText);
   const [draftCategory, setDraftCategory] = useState(activeFilters.category);
+  const [draftCategories, setDraftCategories] = useState<string[]>(activeFilters.categories);
   const [draftBranch, setDraftBranch] = useState(activeFilters.branch);
+  const [draftBranches, setDraftBranches] = useState<string[]>(activeFilters.branches);
   const [draftDivision, setDraftDivision] = useState(activeFilters.division);
   const [draftLevel, setDraftLevel] = useState(activeFilters.level);
   const [draftSearch, setDraftSearch] = useState(activeFilters.search);
@@ -43,10 +47,15 @@ export function FilterBar({
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  const activeCategoriesKey = JSON.stringify(activeFilters.categories);
+  const activeBranchesKey = JSON.stringify(activeFilters.branches);
+
   useEffect(() => {
     setDraftPercentile(activeFilters.percentileText);
     setDraftCategory(activeFilters.category);
+    setDraftCategories(JSON.parse(activeCategoriesKey) as string[]);
     setDraftBranch(activeFilters.branch);
+    setDraftBranches(JSON.parse(activeBranchesKey) as string[]);
     setDraftDivision(activeFilters.division);
     setDraftLevel(activeFilters.level);
     setDraftSearch(activeFilters.search);
@@ -56,7 +65,9 @@ export function FilterBar({
   }, [
     activeFilters.percentileText,
     activeFilters.category,
+    activeCategoriesKey,
     activeFilters.branch,
+    activeBranchesKey,
     activeFilters.division,
     activeFilters.level,
     activeFilters.search,
@@ -131,15 +142,18 @@ export function FilterBar({
       return;
     }
     setPercentileError(null);
-    const categoryChanged = draftCategory !== activeFilters.category;
-    const branchChanged = draftBranch !== activeFilters.branch;
+    const nextCategory =
+      draftCategories.length === 1 ? draftCategories[0]! : draftCategory;
+    const nextCategories = draftCategories.length > 1 ? draftCategories : [];
+    const nextBranch = draftBranches.length === 1 ? draftBranches[0]! : draftBranch;
+    const nextBranches = draftBranches.length > 1 ? draftBranches : [];
     onApplyFilters({
       percentileText: draftPercentile.trim(),
       percentile: numeric,
-      category: draftCategory,
-      categories: categoryChanged ? [] : activeFilters.categories,
-      branch: draftBranch,
-      branches: branchChanged ? [] : activeFilters.branches,
+      category: nextCategory,
+      categories: nextCategories,
+      branch: nextBranch,
+      branches: nextBranches,
       division: draftDivision,
       level: draftLevel,
       search: draftSearch.trim(),
@@ -171,11 +185,19 @@ export function FilterBar({
     (activeFilters.search.trim() ? 1 : 0) +
     (activeFilters.sortBy !== "max_cutoff_desc" ? 1 : 0);
 
-  return (
-    <section
-      aria-label="Eligibility filters"
-      className="no-print rounded-[6px] border border-rule-strong bg-surface"
-    >
+  const displayedCategoryValue =
+    draftCategories.length === 1 ? draftCategories[0]! : draftCategory;
+  const categoryOverrideLabel =
+    draftCategories.length > 1 ? `${draftCategories.length} selected` : undefined;
+
+  const displayedBranchValue = draftBranches.length === 1 ? draftBranches[0]! : draftBranch;
+  const branchOverrideLabel =
+    draftBranches.length > 1 ? `${draftBranches.length} selected` : undefined;
+
+  const showAllCategoryWarning = draftCategory === "All" && draftCategories.length === 0;
+
+  const content = (
+    <>
       {catalogError && (
         <div
           role="alert"
@@ -192,7 +214,7 @@ export function FilterBar({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="p-4 sm:p-5" noValidate>
+      <form onSubmit={handleSubmit} className={embedded ? "px-4 py-3.5 sm:px-5 sm:py-4" : "p-4 sm:p-5"} noValidate>
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12 md:items-end">
           <div className="md:col-span-3">
             <label
@@ -220,40 +242,50 @@ export function FilterBar({
           <div className="md:col-span-4">
             <SearchableSelect
               label="Seat Category"
-              value={draftCategory}
+              value={displayedCategoryValue}
+              overrideLabel={categoryOverrideLabel}
               options={categoryOptions}
-              onChange={setDraftCategory}
+              onChange={(val) => {
+                setDraftCategory(val);
+                setDraftCategories([]);
+              }}
               searchPlaceholder="Search code (GOPENS, LOBCH) or name…"
               disabled={catalogLoading && !catalog}
             />
           </div>
 
-          {/* Collapsible toggle for secondary filters on mobile */}
-          <div className="md:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileExpanded((prev) => !prev)}
-              aria-expanded={mobileExpanded}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-[4px] border border-rule-strong bg-recessed px-3 py-1.5 text-[12.5px] font-medium text-ink hover:bg-hover"
-            >
-              <SlidersHorizontal size={14} />
-              <span>{mobileExpanded ? "Fewer filters" : "More filters"}</span>
-              {activeFilterCount > 0 && !mobileExpanded && (
-                <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold text-accent-ink">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-          </div>
+          {/* Collapsible toggle for secondary filters on mobile when standalone */}
+          {!embedded && (
+            <div className="md:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileExpanded((prev) => !prev)}
+                aria-expanded={mobileExpanded}
+                className="flex min-h-[40px] items-center gap-1.5 rounded-[4px] border border-rule-strong bg-recessed px-3 py-1.5 text-[12.5px] font-medium text-ink hover:bg-hover"
+              >
+                <SlidersHorizontal size={14} />
+                <span>{mobileExpanded ? "Fewer filters" : "More filters"}</span>
+                {activeFilterCount > 0 && !mobileExpanded && (
+                  <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold text-accent-ink">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
 
-          {/* 5 secondary filters: hidden on mobile unless expanded, always visible on md+ */}
-          <div className={`${mobileExpanded ? "contents" : "hidden"} md:contents`}>
+          {/* 5 secondary filters */}
+          <div className={`${embedded || mobileExpanded ? "contents" : "hidden"} md:contents`}>
             <div className="md:col-span-3">
               <SearchableSelect
                 label="Engineering Branch"
-                value={draftBranch}
+                value={displayedBranchValue}
+                overrideLabel={branchOverrideLabel}
                 options={branchOptions}
-                onChange={setDraftBranch}
+                onChange={(val) => {
+                  setDraftBranch(val);
+                  setDraftBranches([]);
+                }}
                 searchPlaceholder="Filter branches…"
                 disabled={catalogLoading && !catalog}
               />
@@ -377,7 +409,7 @@ export function FilterBar({
           </p>
         )}
 
-        {draftCategory === "All" && (
+        {showAllCategoryWarning && (
           <p className="mt-3 rounded-[4px] border border-competitive/30 bg-competitive-tint px-3 py-2 text-[12.5px] text-competitive">
             <strong>Note:</strong> Selecting &ldquo;All&rdquo; mixes General, Reserved, Defence,
             PWD, and Orphan cutoffs together. Pick your exact CET seat code for accurate
@@ -409,6 +441,19 @@ export function FilterBar({
           </div>
         </div>
       </form>
+    </>
+  );
+
+  if (embedded) {
+    return <div aria-label="Eligibility filters">{content}</div>;
+  }
+
+  return (
+    <section
+      aria-label="Eligibility filters"
+      className="no-print rounded-[6px] border border-rule-strong bg-surface"
+    >
+      {content}
     </section>
   );
 }
