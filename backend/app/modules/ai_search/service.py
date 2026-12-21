@@ -118,7 +118,11 @@ class AiSearchService:
                 settings=settings,
             )
             if extraction is not None:
-                parsed, clarifications, matched_fields = resolve_extraction(extraction, catalog)
+                parsed, clarifications, matched_fields = resolve_extraction(
+                    extraction,
+                    catalog,
+                    query_text=query,
+                )
                 ai_response = AiParseQueryResponse(
                     parsed=parsed,
                     clarifications=clarifications,

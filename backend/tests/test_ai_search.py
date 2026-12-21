@@ -598,3 +598,77 @@ def test_core_single_term_branches_stay_strict_unless_expansion_requested() -> N
     assert "NEVER emit standalone prefixes/suffixes" in SYSTEM_PROMPT
     assert "VJNT" in SYSTEM_PROMPT
     assert len(SYSTEM_PROMPT) <= 2500
+
+
+def test_resolver_completes_hs_pairs_and_recovers_percentile_safely() -> None:
+    catalog = _rich_catalog()
+    live_bug_query = (
+        "I have scored 99 in cet, give me colleges for mechanical branch in "
+        "autonomous college, my cat is VJnt and i am male"
+    )
+    incomplete_ai = RawAiExtraction(
+        percentile=None,
+        categories=["GVJH"],
+        branch_terms=["mechanical branch"],
+        institute_type="Autonomous",
+        clarifications=["Percentile not provided."],
+    )
+    parsed, clarifications, matched = resolve_extraction(
+        incomplete_ai,
+        catalog,
+        query_text=live_bug_query,
+    )
+    assert parsed.percentile == 99.0
+    assert parsed.categories == ["GVJH", "GVJS"]
+    assert parsed.branches == ["Mechanical Engineering"]
+    assert parsed.institute_type == "Autonomous"
+    assert "percentile" in matched
+    assert all("not provided" not in note.lower() for note in clarifications)
+    assert any("GVJH" in note and "GVJS" in note for note in clarifications)
+    assert any("NT1/NT2/NT3" in note for note in clarifications)
+
+    # Explicit HU / SL / OHU or verbatim code must NOT expand to both sides
+    explicit_hu, _, _ = resolve_extraction(
+        RawAiExtraction(percentile=98.9, categories=["GOPENH"]),
+        catalog,
+        query_text="pict 98.9 percentile open home university",
+    )
+    assert explicit_hu.categories == ["GOPENH"]
+
+    explicit_sl, _, _ = resolve_extraction(
+        RawAiExtraction(percentile=95.0, categories=["GVJS"]),
+        catalog,
+        query_text="95%ile vj state level mechanical",
+    )
+    assert explicit_sl.categories == ["GVJS"]
+
+    verbatim_code, _, _ = resolve_extraction(
+        RawAiExtraction(percentile=94.8, categories=["GOBCS"]),
+        catalog,
+        query_text="94.8%ile GOBCS pune cs",
+    )
+    assert verbatim_code.categories == ["GOBCS"]
+
+    # Marks, rank, or unrelated numbers ('top 10', '2025') must NOT become percentile
+    marks, _, _ = resolve_extraction(
+        RawAiExtraction(percentile=None, categories=["GOBCH"]),
+        catalog,
+        query_text="I got 142 marks in CET obc pune cs",
+    )
+    assert marks.percentile is None
+    assert marks.categories == ["GOBCH", "GOBCS"]
+
+    rank, _, _ = resolve_extraction(
+        RawAiExtraction(percentile=None, categories=["GOPENH"]),
+        catalog,
+        query_text="rank 4500 open mumbai it",
+    )
+    assert rank.percentile is None
+    assert rank.categories == ["GOPENH", "GOPENS"]
+
+    top_n, _, _ = resolve_extraction(
+        RawAiExtraction(percentile=None, categories=[]),
+        catalog,
+        query_text="top 10 colleges in pune 2025",
+    )
+    assert top_n.percentile is None

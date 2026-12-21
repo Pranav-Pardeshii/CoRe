@@ -156,7 +156,11 @@ async def run_eval(
                     models=[model] if model else None,
                 )
                 if raw is not None:
-                    parsed, clarifications, _matched = resolve_extraction(raw, catalog)
+                    parsed, clarifications, _matched = resolve_extraction(
+                        raw,
+                        catalog,
+                        query_text=query,
+                    )
                     source = "ai"
                 else:
                     fallback = basic_parse_query(query, catalog)

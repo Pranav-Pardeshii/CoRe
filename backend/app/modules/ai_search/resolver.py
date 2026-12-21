@@ -29,6 +29,14 @@ _CONTRADICTORY_VJNT_NOTE_RE = re.compile(
     re.IGNORECASE,
 )
 _VJNT_QUERY_RE = re.compile(r"\b(?:vj\s*[/\-]?\s*nt|dt\s*[/\-]\s*vj)\b", re.IGNORECASE)
+_PAIRABLE_CAT_RE = re.compile(
+    r"^((?:PWDR|DEFR|PWD|DEF|G|L)(?:OPEN|OBC|SC|ST|VJ|NT1|NT2|NT3|SEBC))([HS])$"
+)
+_MISSING_PERCENTILE_NOTE_RE = re.compile(
+    r"\bpercentile\b.{0,30}\b(?:not\s+provided|missing|unspecified|not\s+given|not\s+mentioned)\b"
+    r"|\b(?:missing|no)\s+percentile\b",
+    re.IGNORECASE,
+)
 
 _CORE_STRICT_BRANCH_KEYS: frozenset[str] = frozenset(
     {
@@ -821,9 +829,54 @@ def _maybe_category_pool_clarification(categories: list[str]) -> str | None:
     return None
 
 
+def _extract_confident_percentile(text: str) -> float | None:
+    """Extract only explicit, high-confidence percentiles for LLM null backstop."""
+    without_codes = _DTE_CODE_RE.sub(" ", text)
+    if _MARKS_OR_RANK_RE.search(without_codes):
+        return None
+    for pattern in (_PERCENTILE_LABELED_RE, _PERCENTILE_PREFIX_RE):
+        match = pattern.search(without_codes)
+        if match:
+            value = float(match.group(1))
+            if 0.0 <= value <= 100.0:
+                return round(value, 7)
+    return None
+
+
+def _complete_hs_category_pairs(
+    resolved_categories: list[str],
+    seen_cats: set[str],
+    catalog_cat_map: dict[str, str],
+    query_text: str,
+) -> None:
+    """Ensure omitted Home Univ./State Level pool pairs are both included.
+
+    Leaves selections untouched when the query explicitly restricts to HU, SL,
+    OHU, or quotes the exact seat code verbatim (e.g. 'LOBCS').
+    """
+    if _HU_RE.search(query_text) or _SL_RE.search(query_text) or _OHU_RE.search(query_text):
+        return
+    for code in list(resolved_categories):
+        if len(resolved_categories) >= MAX_RESOLVED_CATEGORIES:
+            break
+        pair_match = _PAIRABLE_CAT_RE.match(code.upper())
+        if not pair_match:
+            continue
+        if re.search(rf"\b{re.escape(code)}\b", query_text, re.IGNORECASE):
+            continue
+        base, side = pair_match.group(1), pair_match.group(2)
+        sibling_key = f"{base}{'S' if side == 'H' else 'H'}"
+        sibling = catalog_cat_map.get(sibling_key)
+        if sibling and sibling not in seen_cats:
+            seen_cats.add(sibling)
+            resolved_categories.append(sibling)
+
+
 def resolve_extraction(
     raw: RawAiExtraction,
     catalog: CatalogFiltersResponse,
+    *,
+    query_text: str | None = None,
 ) -> tuple[ParsedSearchFilters, list[str], list[str]]:
     """Ground unverified model output against the live catalog allowlist."""
     clarifications: list[str] = [
@@ -833,7 +886,7 @@ def resolve_extraction(
     ]
     matched_fields: list[str] = []
 
-    # Percentile validation (finite 0..100)
+    # Percentile validation (finite 0..100), with high-confidence text backstop
     percentile: float | None = None
     if raw.percentile is not None:
         if math.isfinite(raw.percentile) and 0.0 <= raw.percentile <= 100.0:
@@ -841,6 +894,14 @@ def resolve_extraction(
             matched_fields.append("percentile")
         else:
             clarifications.append("Percentile must be a number between 0 and 100.")
+    elif query_text:
+        recovered = _extract_confident_percentile(query_text)
+        if recovered is not None:
+            percentile = recovered
+            matched_fields.append("percentile")
+            clarifications = [
+                note for note in clarifications if not _MISSING_PERCENTILE_NOTE_RE.search(note)
+            ]
 
     # Categories validation against live catalog
     catalog_cat_map = {c.upper(): c for c in catalog.categories}
@@ -875,6 +936,9 @@ def resolve_extraction(
                     seen_cats.add(canonical)
                     resolved_categories.append(canonical)
 
+    if query_text and resolved_categories:
+        _complete_hs_category_pairs(resolved_categories, seen_cats, catalog_cat_map, query_text)
+
     has_vj_category = any("VJ" in c for c in resolved_categories)
     has_nt_category = any(any(nt in c for nt in ("NT1", "NT2", "NT3")) for c in resolved_categories)
     dropped_vjnt_contradiction = False
@@ -897,8 +961,9 @@ def resolve_extraction(
         shown = ", ".join(invalid_categories[:3])
         clarifications.append(f"Ignored unrecognized seat category: {shown}.")
 
+    query_mentions_vjnt = bool(query_text and _VJNT_QUERY_RE.search(query_text))
     if (
-        (saw_vjnt_token or dropped_vjnt_contradiction)
+        (saw_vjnt_token or dropped_vjnt_contradiction or query_mentions_vjnt)
         and has_vj_category
         and not has_nt_category
         and not any("NT1" in c for c in clarifications)
