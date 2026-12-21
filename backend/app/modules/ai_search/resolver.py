@@ -14,6 +14,63 @@ MAX_RESOLVED_CATEGORIES = 10
 MAX_RESOLVED_BRANCHES = 10
 _MAX_CLARIFICATIONS = 6
 
+_SILENT_INVALID_CATEGORY_TOKENS: frozenset[str] = frozenset(
+    {"G", "L", "S", "H", "O", "PWD", "DEF", "PWDR", "DEFR"}
+)
+_VJNT_ALIAS_TOKENS: frozenset[str] = frozenset(
+    {"VJNT", "VJ/NT", "DT/VJ", "VJ-NT", "DT-VJ", "VJ NT", "NT-A", "NTA"}
+)
+_VJNT_NOTE = "Included VJ seats; if you also want NT1/NT2/NT3, adjust filters."
+_CONTRADICTORY_VJNT_NOTE_RE = re.compile(
+    r"(?:\b(?:vj\s*[/\-]?\s*nt|dt\s*[/\-]?\s*vj)\b.{0,45}"
+    r"\b(?:not\s+recogniz\w*|unrecogniz\w*|invalid|unknown|not\s+supported|not\s+found)\b)"
+    r"|(?:\b(?:not\s+recogniz\w*|unrecogniz\w*|invalid|unknown|not\s+supported|not\s+found)\b"
+    r".{0,45}\b(?:vj\s*[/\-]?\s*nt|dt\s*[/\-]?\s*vj)\b)",
+    re.IGNORECASE,
+)
+_VJNT_QUERY_RE = re.compile(r"\b(?:vj\s*[/\-]?\s*nt|dt\s*[/\-]\s*vj)\b", re.IGNORECASE)
+
+_CORE_STRICT_BRANCH_KEYS: frozenset[str] = frozenset(
+    {
+        "mech",
+        "mechanical",
+        "civil",
+        "elec",
+        "electrical",
+        "ee",
+        "chem",
+        "chemical",
+        "cs",
+        "cse",
+        "comp",
+        "comps",
+        "computer",
+        "computer science",
+        "it",
+        "infotech",
+        "entc",
+        "extc",
+        "etc",
+        "ece",
+        "telecom",
+        "telecommunication",
+    }
+)
+_BRANCH_EXPAND_PREFIX_RE = re.compile(r"^(?:all|any)\s+", re.IGNORECASE)
+_BRANCH_EXPAND_SUFFIX_RE = re.compile(
+    r"\s+(?:and\s+related(?:\s+branches?)?|related(?:\s+branches?)?|"
+    r"speciali[sz]ations?|sub[\s-]?branches?|variants?|all)$",
+    re.IGNORECASE,
+)
+_BRANCH_FILLER_SUFFIX_RE = re.compile(
+    r"\s+(?:branch(?:es)?|dept|department)$",
+    re.IGNORECASE,
+)
+_BRANCH_BASIC_EXPAND_RE_TEMPLATE = (
+    r"\b(?:all|any)\s+(?:the\s+)?(?:{pat})\b"
+    r"|\b(?:{pat})\s+(?:and\s+)?(?:related|all|speciali[sz]ations?|sub[\s-]?branches?|variants?)\b"
+)
+
 _ALLOWED_SORT_MODES: frozenset[str] = frozenset(
     {"max_cutoff_desc", "min_cutoff_desc", "closest_match"}
 )
@@ -111,7 +168,6 @@ _BRANCH_ALIAS_SPECS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str
             "Computer Science and Engineering",
             "Computer Science",
             "Computer Technology",
-            "Computer Science and Information Technology",
         ),
         ("computer",),
         ("civil engineering with computer",),
@@ -160,7 +216,7 @@ _BRANCH_ALIAS_SPECS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str
             "Computer Science and Engineering",
             "Computer Science",
             "Computer Engineering",
-            "Computer Science and Information Technology",
+            "Computer Technology",
         ),
         ("computer science",),
         (),
@@ -334,28 +390,17 @@ _BRANCH_ALIAS_SPECS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str
         (),
     ),
     "elec": (
-        (
-            "Electrical Engineering",
-            "Electrical Engineering (Electronics and Power)",
-            "Electrical Engg[Electronics and Power]",
-        ),
+        ("Electrical Engineering",),
         ("electrical",),
         (),
     ),
     "electrical": (
-        (
-            "Electrical Engineering",
-            "Electrical Engineering (Electronics and Power)",
-            "Electrical Engg[Electronics and Power]",
-        ),
+        ("Electrical Engineering",),
         ("electrical",),
         (),
     ),
     "ee": (
-        (
-            "Electrical Engineering",
-            "Electrical and Electronics Engineering",
-        ),
+        ("Electrical Engineering",),
         ("electrical",),
         (),
     ),
@@ -370,12 +415,12 @@ _BRANCH_ALIAS_SPECS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str
         (),
     ),
     "chem": (
-        ("Chemical Engineering", "Chemical Technology"),
+        ("Chemical Engineering",),
         ("chemical",),
         (),
     ),
     "chemical": (
-        ("Chemical Engineering", "Chemical Technology"),
+        ("Chemical Engineering",),
         ("chemical",),
         (),
     ),
@@ -599,7 +644,23 @@ def _match_single_branch_term(
         return []
 
     lowered = cleaned.lower()
-    alias_key = _BRANCH_TYPO_MAP.get(lowered, lowered)
+    if lowered in exact_map and lowered not in _BRANCH_ALIAS_SPECS:
+        return [exact_map[lowered]]
+
+    expand = False
+    candidate = cleaned
+    if _BRANCH_EXPAND_PREFIX_RE.search(candidate):
+        expand = True
+        candidate = _BRANCH_EXPAND_PREFIX_RE.sub("", candidate).strip()
+    if _BRANCH_EXPAND_SUFFIX_RE.search(candidate):
+        expand = True
+        candidate = _BRANCH_EXPAND_SUFFIX_RE.sub("", candidate).strip()
+    candidate = _BRANCH_FILLER_SUFFIX_RE.sub("", candidate).strip()
+    if not candidate:
+        return []
+
+    cand_lower = candidate.lower()
+    alias_key = _BRANCH_TYPO_MAP.get(cand_lower, cand_lower)
     if alias_key not in _BRANCH_ALIAS_SPECS:
         norm_key = _norm_text(alias_key)
         alias_key = _BRANCH_TYPO_MAP.get(norm_key, norm_key)
@@ -613,6 +674,8 @@ def _match_single_branch_term(
             if canonical is not None and canonical not in seen:
                 seen.add(canonical)
                 ranked.append(canonical)
+        if ranked and not expand and alias_key in _CORE_STRICT_BRANCH_KEYS:
+            return ranked
         extras: list[str] = []
         for branch_name in catalog_branches:
             if branch_name in seen:
@@ -629,11 +692,11 @@ def _match_single_branch_term(
         ranked.extend(extras)
         return ranked
 
-    if lowered in exact_map:
-        return [exact_map[lowered]]
+    if cand_lower in exact_map:
+        return [exact_map[cand_lower]]
 
     # Direct normalized substring / token fallback against live catalog branches only.
-    norm_term = _norm_text(cleaned)
+    norm_term = _norm_text(candidate)
     if len(norm_term) < 2:
         return []
 
@@ -784,9 +847,15 @@ def resolve_extraction(
     resolved_categories: list[str] = []
     invalid_categories: list[str] = []
     seen_cats: set[str] = set()
+    saw_vjnt_token = False
     for raw_cat in raw.categories:
-        upper = raw_cat.strip().upper()
+        upper = " ".join(raw_cat.strip().upper().split())
         if not upper or upper == "ALL":
+            continue
+        if upper in _VJNT_ALIAS_TOKENS:
+            saw_vjnt_token = True
+            continue
+        if upper in _SILENT_INVALID_CATEGORY_TOKENS or len(upper) <= 1:
             continue
         if upper in catalog_cat_map:
             canonical = catalog_cat_map[upper]
@@ -795,6 +864,28 @@ def resolve_extraction(
                 resolved_categories.append(canonical)
         elif upper not in invalid_categories:
             invalid_categories.append(upper)
+
+    if saw_vjnt_token and not any("VJ" in c for c in resolved_categories):
+        prefix = "L" if any(c.startswith("L") for c in resolved_categories) else "G"
+        for suffix in ("H", "S"):
+            candidate_vj = f"{prefix}VJ{suffix}"
+            if candidate_vj in catalog_cat_map:
+                canonical = catalog_cat_map[candidate_vj]
+                if canonical not in seen_cats:
+                    seen_cats.add(canonical)
+                    resolved_categories.append(canonical)
+
+    has_vj_category = any("VJ" in c for c in resolved_categories)
+    has_nt_category = any(any(nt in c for nt in ("NT1", "NT2", "NT3")) for c in resolved_categories)
+    dropped_vjnt_contradiction = False
+    if has_vj_category:
+        filtered_clarifications: list[str] = []
+        for note in clarifications:
+            if _CONTRADICTORY_VJNT_NOTE_RE.search(note):
+                dropped_vjnt_contradiction = True
+                continue
+            filtered_clarifications.append(note)
+        clarifications = filtered_clarifications
 
     if len(resolved_categories) > MAX_RESOLVED_CATEGORIES:
         resolved_categories = resolved_categories[:MAX_RESOLVED_CATEGORIES]
@@ -805,6 +896,14 @@ def resolve_extraction(
     if invalid_categories:
         shown = ", ".join(invalid_categories[:3])
         clarifications.append(f"Ignored unrecognized seat category: {shown}.")
+
+    if (
+        (saw_vjnt_token or dropped_vjnt_contradiction)
+        and has_vj_category
+        and not has_nt_category
+        and not any("NT1" in c for c in clarifications)
+    ):
+        clarifications.append(_VJNT_NOTE)
 
     if resolved_categories:
         matched_fields.append("categories")
@@ -1067,7 +1166,14 @@ def _extract_basic_branch_terms(text: str) -> list[str]:
                 continue
             if term == "electronics" and any(k in terms for k in ("entc", "extc", "ece")):
                 continue
-            terms.append(term)
+            emitted_term = term
+            if term in _CORE_STRICT_BRANCH_KEYS:
+                expand_re = _BRANCH_BASIC_EXPAND_RE_TEMPLATE.format(
+                    pat=pattern.pattern.replace(r"\b", "")
+                )
+                if re.search(expand_re, lowered, re.IGNORECASE):
+                    emitted_term = f"all {term}"
+            terms.append(emitted_term)
             covered_phrases.append(term)
     return terms
 
@@ -1094,6 +1200,14 @@ def basic_parse_query(text: str, catalog: CatalogFiltersResponse) -> AiParseQuer
     branch_terms = _extract_basic_branch_terms(text)
     college_search = _extract_basic_college_search(text)
 
+    cat_notes: list[str] = []
+    if (
+        _VJNT_QUERY_RE.search(text)
+        and any("VJ" in c for c in categories)
+        and not any(any(nt in c for nt in ("NT1", "NT2", "NT3")) for c in categories)
+    ):
+        cat_notes.append(_VJNT_NOTE)
+
     raw = RawAiExtraction(
         percentile=percentile,
         categories=categories,
@@ -1103,7 +1217,7 @@ def basic_parse_query(text: str, catalog: CatalogFiltersResponse) -> AiParseQuer
         institute_type=institute_type,
         college_search=college_search,
         sort_by=sort_by,
-        clarifications=[*pct_notes, *inst_notes],
+        clarifications=[*pct_notes, *cat_notes, *inst_notes],
     )
     parsed, clarifications, matched_fields = resolve_extraction(raw, catalog)
     return AiParseQueryResponse(

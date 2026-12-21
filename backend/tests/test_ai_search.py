@@ -431,3 +431,170 @@ def test_parse_query_http_endpoint_cache_control_validation_and_rate_limits() ->
         r5 = client.post("/ai/parse-query", json={"query": "98%ile sc nagpur mech"})
         assert r5.status_code == 429
         assert "daily" in r5.json()["detail"].lower()
+
+
+def _rich_catalog() -> CatalogFiltersResponse:
+    return CatalogFiltersResponse(
+        categories=[
+            "EWS",
+            "GNT1H",
+            "GNT1S",
+            "GNT2H",
+            "GNT2S",
+            "GNT3H",
+            "GNT3S",
+            "GOBCH",
+            "GOBCS",
+            "GOPENH",
+            "GOPENS",
+            "GVJH",
+            "GVJS",
+            "LVJH",
+            "LVJS",
+            "TFWS",
+        ],
+        branches=[
+            "Automobile Engineering",
+            "Chemical Engineering",
+            "Chemical Technology",
+            "Civil Engineering",
+            "Civil Engineering (Structural Engineering)",
+            "Civil Engineering with Computer Application",
+            "Computer Engineering",
+            "Computer Engineering (Regional Language)",
+            "Computer Science",
+            "Computer Science and Engineering",
+            "Computer Science and Engineering (Artificial Intelligence and Machine Learning)",
+            "Computer Science and Information Technology",
+            "Computer Technology",
+            "Electrical Engg[Electronics and Power]",
+            "Electrical Engineering",
+            "Electrical Engineering (Electronics and Power)",
+            "ELECTRONICS AND COMMUNICATION ENGINEERING (BIO-MEDICAL ENGINEERING)",
+            "Electronics and Communication (Advanced Communication Technology)",
+            "Electronics and Communication Engineering",
+            "Electronics and Telecommunication",
+            "Electronics and Telecommunication Engg",
+            "Electronics & Telecommunication Engineering",
+            "Information Technology",
+            "MECHANICAL AND RAIL ENGINEERING",
+            "Mechanical & Automation Engineering",
+            "Mechanical Engineering",
+            "Mechanical Engineering Automobile",
+            "Mechanical Engineering[Sandwich]",
+            "Mechanical and Mechatronics Engineering (Additive Manufacturing)",
+            "Mechatronics Engineering",
+            "Petro Chemical Engineering",
+        ],
+        divisions=[
+            "Amravati Division",
+            "Aurangabad Division",
+            "Mumbai Division",
+            "Nagpur Division",
+            "Nashik Division",
+            "Pune Division",
+        ],
+        years=[2026, 2025],
+        levels=["SL", "HU_HU", "HU_OHU", "OHU_HU", "OHU_OHU"],
+        institute_types=["Government", "Autonomous", "Un-Aided", "Minority", "University"],
+    )
+
+
+def test_vjnt_mechanical_autonomous_no_branch_explosion_no_contradiction_no_g_leak() -> None:
+    catalog = _rich_catalog()
+    query = (
+        "I have scored 99 in cet, give me colleges for mechanical branch in "
+        "autonomous college, my cat is VJnt and i am male"
+    )
+
+    basic = basic_parse_query(query, catalog)
+    assert basic.parsed.percentile == 99.0
+    assert basic.parsed.branches == ["Mechanical Engineering"]
+    assert basic.parsed.categories == ["GVJH", "GVJS"]
+    assert basic.parsed.institute_type == "Autonomous"
+    basic_joined = " ".join(basic.clarifications)
+    assert "not recognized" not in basic_joined.lower()
+    assert "Ignored unrecognized seat category: G." not in basic_joined
+    assert "NT1/NT2/NT3" in basic_joined
+
+    # Simulated messy AI extraction containing stray prefix 'G', 'L', 'VJNT' token,
+    # and a contradictory clarification note.
+    messy_ai = RawAiExtraction(
+        percentile=99.0,
+        categories=["GVJH", "GVJS", "G", "L", "S", "PWD", "DEF", "VJNT"],
+        branch_terms=["mechanical branch"],
+        institute_type="Autonomous",
+        clarifications=["VJNT category not recognized."],
+    )
+    parsed, clarifications, _matched = resolve_extraction(messy_ai, catalog)
+    assert parsed.branches == ["Mechanical Engineering"]
+    assert parsed.categories == ["GVJH", "GVJS"]
+    assert parsed.institute_type == "Autonomous"
+    joined = " ".join(clarifications)
+    assert "not recognized" not in joined.lower()
+    assert "unrecognized seat category" not in joined.lower()
+    assert "Ignored unrecognized seat category: G." not in joined
+    assert "NT1/NT2/NT3" in joined
+
+    # Also verify VJNT-only token expands cleanly to GVJH/GVJS without contradiction
+    vjnt_only = RawAiExtraction(percentile=99.0, categories=["VJNT"], branch_terms=["mechanical"])
+    parsed_only, notes_only, _ = resolve_extraction(vjnt_only, catalog)
+    assert parsed_only.categories == ["GVJH", "GVJS"]
+    assert parsed_only.branches == ["Mechanical Engineering"]
+    assert "unrecognized" not in " ".join(notes_only).lower()
+    assert "NT1/NT2/NT3" in " ".join(notes_only)
+
+
+def test_core_single_term_branches_stay_strict_unless_expansion_requested() -> None:
+    catalog = _rich_catalog()
+
+    for query, expected in [
+        ("mechanical", ["Mechanical Engineering"]),
+        ("mechanical branch", ["Mechanical Engineering"]),
+        ("civil", ["Civil Engineering"]),
+        ("electrical", ["Electrical Engineering"]),
+        ("chemical", ["Chemical Engineering"]),
+        ("it", ["Information Technology"]),
+        (
+            "computer",
+            [
+                "Computer Engineering",
+                "Computer Science and Engineering",
+                "Computer Science",
+                "Computer Technology",
+            ],
+        ),
+        (
+            "entc",
+            [
+                "Electronics and Telecommunication Engg",
+                "Electronics and Telecommunication",
+                "Electronics & Telecommunication Engineering",
+                "Electronics and Communication Engineering",
+            ],
+        ),
+    ]:
+        parsed, _, _ = resolve_extraction(RawAiExtraction(branch_terms=[query]), catalog)
+        assert parsed.branches == expected, f"term={query!r} got {parsed.branches!r}"
+
+    # Explicit expansion unlocks niche variants
+    expanded_mech, _, _ = resolve_extraction(
+        RawAiExtraction(branch_terms=["all mechanical"]), catalog
+    )
+    assert "Mechanical Engineering" in expanded_mech.branches
+    assert len(expanded_mech.branches) > 1
+    assert any("Rail" in b or "Automobile" in b or "Sandwich" in b for b in expanded_mech.branches)
+
+    related_mech = basic_parse_query("95%ile mechanical related branches pune", catalog)
+    assert "Mechanical Engineering" in related_mech.parsed.branches
+    assert len(related_mech.parsed.branches) > 1
+
+    # Explicit specialization terms still resolve accurately
+    auto, _, _ = resolve_extraction(RawAiExtraction(branch_terms=["automobile"]), catalog)
+    assert "Automobile Engineering" in auto.branches
+    assert "Mechanical Engineering Automobile" in auto.branches
+
+    # System prompt explicitly forbids standalone prefixes and contradictory VJNT notes
+    assert "NEVER emit standalone prefixes/suffixes" in SYSTEM_PROMPT
+    assert "VJNT" in SYSTEM_PROMPT
+    assert len(SYSTEM_PROMPT) <= 2500
