@@ -4,6 +4,7 @@ import type { CatalogFiltersResponse, SortByOption } from "../api/types";
 import { decodeCategory, decodeSeatLevel } from "../lib/categoryLabels";
 import { parsePercentileInput, sanitizePercentileInput } from "../lib/formatters";
 import type { ExplorerFilters } from "../lib/urlFilters";
+import { SearchableMultiSelect } from "./SearchableMultiSelect";
 import { SearchableSelect, type SelectOption } from "./SearchableSelect";
 
 interface FilterBarProps {
@@ -24,6 +25,15 @@ const SORT_LABELS: Record<SortByOption, string> = {
   closest_match: "Closest to My Score",
 };
 
+const MAX_MULTI_SELECTED = 10;
+
+function deriveSelectedList(single: string, multi: readonly string[]): string[] {
+  if (multi.length > 0) {
+    return Array.from(new Set(multi.filter((v) => v && v !== "All")));
+  }
+  return single && single !== "All" ? [single] : [];
+}
+
 export function FilterBar({
   catalog,
   catalogLoading,
@@ -34,10 +44,12 @@ export function FilterBar({
   embedded = false,
 }: FilterBarProps) {
   const [draftPercentile, setDraftPercentile] = useState(activeFilters.percentileText);
-  const [draftCategory, setDraftCategory] = useState(activeFilters.category);
-  const [draftCategories, setDraftCategories] = useState<string[]>(activeFilters.categories);
-  const [draftBranch, setDraftBranch] = useState(activeFilters.branch);
-  const [draftBranches, setDraftBranches] = useState<string[]>(activeFilters.branches);
+  const [draftCategories, setDraftCategories] = useState<string[]>(() =>
+    deriveSelectedList(activeFilters.category, activeFilters.categories),
+  );
+  const [draftBranches, setDraftBranches] = useState<string[]>(() =>
+    deriveSelectedList(activeFilters.branch, activeFilters.branches),
+  );
   const [draftDivision, setDraftDivision] = useState(activeFilters.division);
   const [draftLevel, setDraftLevel] = useState(activeFilters.level);
   const [draftSearch, setDraftSearch] = useState(activeFilters.search);
@@ -52,10 +64,12 @@ export function FilterBar({
 
   useEffect(() => {
     setDraftPercentile(activeFilters.percentileText);
-    setDraftCategory(activeFilters.category);
-    setDraftCategories(JSON.parse(activeCategoriesKey) as string[]);
-    setDraftBranch(activeFilters.branch);
-    setDraftBranches(JSON.parse(activeBranchesKey) as string[]);
+    setDraftCategories(
+      deriveSelectedList(activeFilters.category, JSON.parse(activeCategoriesKey) as string[]),
+    );
+    setDraftBranches(
+      deriveSelectedList(activeFilters.branch, JSON.parse(activeBranchesKey) as string[]),
+    );
     setDraftDivision(activeFilters.division);
     setDraftLevel(activeFilters.level);
     setDraftSearch(activeFilters.search);
@@ -87,7 +101,7 @@ export function FilterBar({
       return a.localeCompare(b);
     });
 
-    const decoded = unique.map((code) => {
+    return unique.map((code) => {
       const info = decodeCategory(code);
       return {
         value: code,
@@ -96,24 +110,11 @@ export function FilterBar({
         keywords: `${info.code} ${info.label}`,
       };
     });
-
-    return [
-      {
-        value: "All",
-        code: "All",
-        label: "All Categories",
-        keywords: "all general reserved",
-      },
-      ...decoded,
-    ];
   }, [catalog?.categories]);
 
   const branchOptions: SelectOption[] = useMemo(() => {
     const raw = catalog?.branches ?? [];
-    return [
-      { value: "All", label: "All Branches" },
-      ...raw.filter((b) => b !== "All").map((b) => ({ value: b, label: b })),
-    ];
+    return raw.filter((b) => b !== "All").map((b) => ({ value: b, label: b }));
   }, [catalog?.branches]);
 
   const levelOptions = useMemo(() => {
@@ -142,11 +143,12 @@ export function FilterBar({
       return;
     }
     setPercentileError(null);
-    const nextCategory =
-      draftCategories.length === 1 ? draftCategories[0]! : draftCategory;
-    const nextCategories = draftCategories.length > 1 ? draftCategories : [];
-    const nextBranch = draftBranches.length === 1 ? draftBranches[0]! : draftBranch;
-    const nextBranches = draftBranches.length > 1 ? draftBranches : [];
+    const cleanedCats = draftCategories.slice(0, MAX_MULTI_SELECTED);
+    const cleanedBranches = draftBranches.slice(0, MAX_MULTI_SELECTED);
+    const nextCategory = cleanedCats.length === 1 ? cleanedCats[0]! : "All";
+    const nextCategories = cleanedCats.length > 1 ? cleanedCats : [];
+    const nextBranch = cleanedBranches.length === 1 ? cleanedBranches[0]! : "All";
+    const nextBranches = cleanedBranches.length > 1 ? cleanedBranches : [];
     onApplyFilters({
       percentileText: draftPercentile.trim(),
       percentile: numeric,
@@ -185,16 +187,7 @@ export function FilterBar({
     (activeFilters.search.trim() ? 1 : 0) +
     (activeFilters.sortBy !== "max_cutoff_desc" ? 1 : 0);
 
-  const displayedCategoryValue =
-    draftCategories.length === 1 ? draftCategories[0]! : draftCategory;
-  const categoryOverrideLabel =
-    draftCategories.length > 1 ? `${draftCategories.length} selected` : undefined;
-
-  const displayedBranchValue = draftBranches.length === 1 ? draftBranches[0]! : draftBranch;
-  const branchOverrideLabel =
-    draftBranches.length > 1 ? `${draftBranches.length} selected` : undefined;
-
-  const showAllCategoryWarning = draftCategory === "All" && draftCategories.length === 0;
+  const showAllCategoryWarning = draftCategories.length === 0;
 
   const content = (
     <>
@@ -240,17 +233,15 @@ export function FilterBar({
           </div>
 
           <div className="md:col-span-4">
-            <SearchableSelect
+            <SearchableMultiSelect
               label="Seat Category"
-              value={displayedCategoryValue}
-              overrideLabel={categoryOverrideLabel}
+              selected={draftCategories}
               options={categoryOptions}
-              onChange={(val) => {
-                setDraftCategory(val);
-                setDraftCategories([]);
-              }}
+              onChange={setDraftCategories}
+              allLabel="All Categories"
               searchPlaceholder="Search code (GOPENS, LOBCH) or name…"
               disabled={catalogLoading && !catalog}
+              maxSelected={MAX_MULTI_SELECTED}
             />
           </div>
 
@@ -277,17 +268,15 @@ export function FilterBar({
           {/* 5 secondary filters */}
           <div className={`${embedded || mobileExpanded ? "contents" : "hidden"} md:contents`}>
             <div className="md:col-span-3">
-              <SearchableSelect
+              <SearchableMultiSelect
                 label="Engineering Branch"
-                value={displayedBranchValue}
-                overrideLabel={branchOverrideLabel}
+                selected={draftBranches}
                 options={branchOptions}
-                onChange={(val) => {
-                  setDraftBranch(val);
-                  setDraftBranches([]);
-                }}
+                onChange={setDraftBranches}
+                allLabel="All Branches"
                 searchPlaceholder="Filter branches…"
                 disabled={catalogLoading && !catalog}
+                maxSelected={MAX_MULTI_SELECTED}
               />
             </div>
 
