@@ -409,7 +409,7 @@ export function SmartSearchBar({
           <p
             role="status"
             aria-live="polite"
-            className="rounded-[4px] border border-rule-strong bg-recessed px-3 py-1.5 text-[12.5px] text-ink-secondary"
+            className="rounded-[4px] border border-rule border-l-2 border-l-ink-muted bg-recessed px-3 py-1.5 text-[12.5px] text-ink-secondary"
           >
             Smart search is busy right now, so we matched the clear details from your text.
           </p>
@@ -419,7 +419,7 @@ export function SmartSearchBar({
           <div
             role="status"
             aria-live="polite"
-            className="flex items-start justify-between gap-2 rounded-[4px] border border-competitive/30 bg-competitive-tint px-3 py-1.5 text-[12.5px] text-competitive"
+            className="flex items-start justify-between gap-2 rounded-[4px] border border-rule border-l-2 border-l-ink bg-recessed px-3 py-1.5 text-[12.5px] text-ink-secondary"
           >
             <ul className="space-y-0.5">
               {meta.clarifications.map((note) => (
@@ -430,7 +430,7 @@ export function SmartSearchBar({
               type="button"
               aria-label="Dismiss notes"
               onClick={onDismissNotice}
-              className="shrink-0 rounded p-0.5 text-competitive hover:bg-hover"
+              className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-hover hover:text-ink"
             >
               <X size={14} />
             </button>

@@ -320,8 +320,8 @@ export function CollegeResults({
                             <span>{margin.label}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-right align-top">
-                          <div className="inline-flex items-center justify-end gap-1.5">
+                        <td className="px-4 py-3.5 text-right align-top whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                             <button
                               type="button"
                               disabled={disableCompare}
@@ -332,7 +332,7 @@ export function CollegeResults({
                                   : undefined
                               }
                               onClick={() => onToggleCompare(item)}
-                              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors disabled:opacity-45 ${
+                              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[12.5px] font-medium whitespace-nowrap transition-colors disabled:opacity-45 ${
                                 isCompared
                                   ? "border-accent/40 bg-accent-tint text-accent"
                                   : "border-rule-strong bg-surface text-ink-secondary hover:bg-recessed hover:text-ink"
@@ -344,7 +344,7 @@ export function CollegeResults({
                             <button
                               type="button"
                               onClick={() => onOpenTrends(item)}
-                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-rule-strong bg-surface px-2.5 py-1 text-[12.5px] font-medium text-ink transition-colors hover:bg-recessed"
+                              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[4px] border border-rule-strong bg-surface px-2.5 py-1 text-[12.5px] font-medium whitespace-nowrap text-ink transition-colors hover:bg-recessed"
                             >
                               <LineChart size={14} />
                               <span>Cutoff History</span>
@@ -353,7 +353,7 @@ export function CollegeResults({
                               type="button"
                               disabled={isBusy}
                               onClick={() => onToggleSave(item)}
-                              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors disabled:opacity-60 ${
+                              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[12.5px] font-medium whitespace-nowrap transition-colors disabled:opacity-60 ${
                                 savedMatch
                                   ? "border-accent/40 bg-accent-tint text-accent hover:bg-hover"
                                   : "border-rule-strong bg-surface text-ink hover:bg-recessed"
