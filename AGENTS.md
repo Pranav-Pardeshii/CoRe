@@ -23,7 +23,7 @@ CoRe uses a feature-first modular monolith under `backend/app/`:
    - Frontend (`frontend/` React 19 + Vite + TypeScript): Run `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` before finishing changes.
    - Integration tests require `CORE_TEST_DATABASE_URL` pointing to an isolated test MySQL database (database name must be `core_test` or end with `_test`, never production).
 6. **PowerShell**: Use Windows PowerShell-compatible commands in docs and scripts.
-7. **Documentation hygiene**: Do not create new `docs/*.md` files; FastAPI `/docs` (in non-production) is the API contract. Keep only `AGENTS.md`, `README.md`, `docs/DECISIONS.md`, `docs/BENCHMARKS.md`, `docs/DEPLOYMENT.md`, and `frontend/DESIGN.md` (UI/CSS reference only).
+7. **Documentation hygiene**: Do not create new `docs/*.md` files; FastAPI `/docs` (in non-production) is the API contract. Keep only `AGENTS.md`, `README.md`, `docs/DECISIONS.md`, `docs/DEPLOYMENT.md`, and `frontend/DESIGN.md` (UI/CSS reference only).
 
 ### Banned User-Facing Copy Jargon
 Never expose technical stack names, internal infrastructure, or raw HTTP codes in frontend UI strings, tooltips, banners, or error messages:

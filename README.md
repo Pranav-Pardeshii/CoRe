@@ -1,8 +1,8 @@
 # CoRe — MHT-CET College Analytics & CAP Option Form Platform
 
-CoRe turns multi-hundred-page Maharashtra MHT-CET engineering cutoff PDFs into a fast college eligibility explorer, multi-round trend analyzer, and zero-login-wall CAP Option Form planner.
+CoRe turns multi-hundred-page Maharashtra MHT-CET engineering cutoff PDFs into a searchable college eligibility explorer, multi-round trend viewer, and local-first CAP Option Form planner.
 
-**[Live Demo](https://co-re.vercel.app)** · **[API Health](https://co-7a506ca6285342239187d145a806f718.ecs.ap-south-1.on.aws/health/ready)** · **[Benchmarks](docs/BENCHMARKS.md)** · **[Deployment Guide](docs/DEPLOYMENT.md)**
+**[Live Demo](https://co-re.vercel.app)** · **[API Health](https://co-7a506ca6285342239187d145a806f718.ecs.ap-south-1.on.aws/health/ready)** · **[Architecture Decisions](docs/DECISIONS.md)** · **[Deployment Guide](docs/DEPLOYMENT.md)**
 
 [![CI](https://github.com/Pranav-Pardeshii/CoRe/actions/workflows/ci.yml/badge.svg)](https://github.com/Pranav-Pardeshii/CoRe/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -19,96 +19,85 @@ CoRe turns multi-hundred-page Maharashtra MHT-CET engineering cutoff PDFs into a
 
 ## Why CoRe Exists
 
-- **Official CAP PDFs are hard to scan under deadline pressure:** MHT-CET Centralized Admission Process (CAP) reports span hundreds of pages, 95 seat category codes (`GOPENS`, `LOBCH`, `DEFRNT1S`), multiple seat-allocation levels, and multi-round closing percentiles.
-- **Zero-login-wall eligibility lookup:** Students enter their exact MHT-CET percentile, choose a decoded plain-English seat category, and immediately see eligible colleges ranked from highest recent cutoff downward.
-- **Calm historical context:** Multi-year round-by-round charts separate State Level (`SL`) and Home University (`HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`) seats so incompatible cutoffs are never mixed into one misleading line.
-- **Instant CAP Option Form builder:** Visitors save up to 100 choices on-device immediately without registering, reorder with drag-and-drop or step buttons, export CSVs with 10-digit DTE Choice Codes, print A4 sheets, and optionally sign in to sync across devices.
+- **Official CAP PDFs are dense and slow to scan:** Centralized Admission Process (CAP) cutoff reports span hundreds of pages across rounds, seat categories, and allocation levels.
+- **Seat codes decoded into plain English:** Codes such as `GOPENS`, `LOBCH`, `GVJS`, and `DEFRNT1S` are paired with readable labels across search chips, dropdowns, and charts.
+- **Separate seat allocation levels:** Multi-year round charts isolate State Level (`SL`) and Home University (`HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`) seats so incompatible pools are not merged into a single curve.
+- **Zero-login-wall Option Form planning:** Visitors build, reorder, export, and print their CAP Option Form directly on-device before deciding whether to sign in for cross-device sync.
 
 ---
 
-## Project Snapshot (Verified)
+## Dataset & Catalog Snapshot
 
-| Local Dataset (`cutoffs_flat.csv`, `2022–2026`) | Active Stage I Scope (`2025–2026`) | Automated Checks | Production Hosting |
+| Dataset (`cutoffs_flat.csv`, `2022–2026`) | Live Catalog (`GET /catalog/filters`, `2025–2026` Stage I) | Database Schema | Production Hosting |
 |---|---|---|---|
-| **377,999** raw cutoff rows | **96** categories (`99` all-years) | CI badge above (`ruff`, `pyright`, `pytest`, `vitest`) | **Vercel** (React 19 SPA) |
-| **197,286** `branch_cutoff_summary` rows | **113** branches (`126` all-years) | MySQL 8.0 migration & integration suite | **Amazon ECS Express** (Fargate + ECR) |
-| **404** colleges · **2,548** branch codes | **5** seat levels (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`) | Production `vite build` & `tsc` | **Amazon RDS** (MySQL 8.0) + **Secrets Manager** |
+| **377,999** Stage I & II cutoff rows | **96** active categories (`99` all-years) | Alembic migrations **`0001–0006`** | **Vercel** (React 19 SPA) |
+| **197,286** `branch_cutoff_summary` rows | **113** active branch names (`128` all-years) | `DECIMAL(10, 7)` percentile precision | **Amazon ECS Express Mode** (Fargate + ECR) |
+| **404** colleges · **2,548** branch codes | **6** divisions · **5** seat levels · **5** institute type tags | `admission_cutoffs` + `branch_cutoff_summary` | **Amazon RDS for MySQL 8.0** + **Secrets Manager** |
 
-*Note: Production RDS row counts depend on the latest ETL load executed against that environment and may differ from local `cutoffs_flat.csv`.*
+*Active catalog lists (`GET /catalog/filters`) cover the latest 2 admission years (`2025–2026`, Stage I): Amravati, Aurangabad, Mumbai, Nagpur, Nashik, and Pune Divisions; seat levels `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`, and `SL`; and institute type tags `Government`, `Autonomous`, `Un-Aided`, `Minority`, and `University`. Production RDS counts reflect the latest ETL load run against that environment.*
+
+---
+
+## Key Features
+
+- **Natural-language Smart Search (`POST /ai/parse-query`):** Single-turn structured extraction via Groq with strict JSON schema validation, ordered model fallback (`openai/gpt-oss-20b` → `openai/gpt-oss-120b` → `qwen/qwen3.8-27b`), deterministic allowlist grounding against live `/catalog/filters` values, automatic `H`/`S` pool-pair completion and high-confidence percentile backstop, an offline rule-based fallback parser, process-local LRU TTL caching, and per-minute + daily IP rate limits. Includes a local evaluation harness at `scripts/eval_ai_parser.py` with `scripts/eval_queries.json` and `scripts/eval_queries_holdout.json`.
+- **Unified Search Card & Multi-Select Filters:** Single bordered search card pairing the Smart Search bar with decoded removable filter chips (`code · short label`), calm monochrome clarification notices, and an expandable **Edit filters** panel with searchable multi-select dropdowns for **Seat Category** and **Engineering Branch** (up to `10` each), plus **Division**, **College or Choice Code** search, **Institute Type**, **Seat Level**, and sort modes (`max_cutoff_desc`, `min_cutoff_desc`, `closest_match`).
+- **Cutoff History & Side-by-Side Comparison:** Accessible zero-dependency SVG `<CutoffLineChart />` with multi-year/multi-round series, **Category** tab/select switching when multiple categories are active, **Seat Level** isolation, a dashed user-percentile reference line, an exact-value reference table, and side-by-side comparison for up to 3 colleges (cutoffs, merit rank range, institution status, and margin badges).
+- **Local-First CAP Option Form:** Saves up to `100` choices in `localStorage` without login, displays 10-digit DTE Choice Codes, supports `@dnd-kit` drag-and-drop, `Move Up`/`Move Down`, and inline `Move to Position #N` quick-jump reordering, exports formula-safe CSV files, prints clean A4 sheets, and offers optional account sign-in with atomic bulk import.
 
 ---
 
 ## Product Tour
 
-| Desktop Explorer (Eligibility Ledger) | Side-by-Side Comparison Drawer |
+| Unified Search Card & Eligibility Ledger | Expanded Multi-Select Filters |
 |---|---|
-| ![Desktop Explorer](docs/assets/explorer-desktop.png) | ![Side-by-Side Compare Drawer](docs/assets/compare-drawer.png) |
-| Evaluates `MIN(percentile) <= user_percentile` across the latest 2 years with windowed pagination (`COUNT(*) OVER()`), College/Choice Code search, multi-attribute Institute Type tags, sort modes, Institution Status, Merit Rank ranges, and colorblind-safe margin badges. | Selects up to 3 eligible choices to overlay round curves in a custom accessible SVG `<CutoffLineChart />`, switch Admission Year & Seat Level, and compare Min/Max Cutoffs, Merit Rank ranges, and Institution Status side by side. |
+| ![Desktop Explorer](docs/assets/explorer-desktop.png) | ![Expanded Filters Panel](docs/assets/explorer-filters.png) |
+| Smart Search bar with decoded removable chips, monochrome clarification note, and single-line row actions (`Compare`, `Cutoff History`, `Save`) above the fold. | Searchable checkbox multi-select for Seat Category and Engineering Branch (up to 10 items each with live counter and `Clear` action) inside the same collapsible card. |
 
-| Multi-Round Seat-Level Trends Drawer | Guest & Synced CAP Option Form |
+| Cutoff History Drawer | Side-by-Side Comparison Drawer |
 |---|---|
-| ![Trends Drawer](docs/assets/trends-drawer.png) | ![Shortlist Desktop](docs/assets/shortlist-desktop.png) |
-| Plots multi-year, multi-round curves (`2022–2026`, `R1–R4`) via a zero-dependency accessible SVG `<CutoffLineChart />` with a user-percentile reference line, seat-level isolation (`SL`, `HU_HU`, `HU_OHU`, `OHU_HU`, `OHU_OHU`), and an exact closing-percentile table. | Saves up to 100 choices locally with zero login wall, exposes 10-digit DTE Choice Codes, supports `@dnd-kit` drag-and-drop, `Move Up`/`Down`, and inline `Move to Position #N` quick-jump, CSV export (`^[=+\-@\t\r]` escaped), A4 print, and one-click account import. |
+| ![Trends Drawer](docs/assets/trends-drawer.png) | ![Side-by-Side Compare Drawer](docs/assets/compare-drawer.png) |
+| Multi-year CAP round curves with Category switcher (`GOBCS` / `GOBCH`), Seat Level isolation, user-percentile reference line, and exact closing-percentile table. | Compares up to 3 eligible choices with overlaid SVG round curves, Category/Year/Seat Level selectors, merit rank ranges, status tags, and one-click save actions. |
 
-<details>
-<summary>Mobile Responsive Explorer (<code>390×844</code> stacked ledger)</summary>
-
-![Mobile Explorer](docs/assets/explorer-mobile.png)
-
-</details>
+| Guest & Synced CAP Option Form | Mobile Responsive Explorer (`390×844`) |
+|---|---|
+| ![Shortlist Desktop](docs/assets/shortlist-desktop.png) | ![Mobile Explorer](docs/assets/explorer-mobile.png) |
+| Ordered Option Form with 10-digit DTE Choice Codes, priority quick-jump, drag-and-drop reordering, CSV export, A4 print view, and optional account sync. | Stacked touch-friendly mobile ledger with the same unified Smart Search card and decoded filter chips. |
 
 ---
 
-## Verified Benchmarks & Performance
-
-Measured directly against disposable local Docker MySQL 8.0 containers loaded with `cutoffs_flat.csv` (no extrapolated numbers). See **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)** for both the PR #2 `branch_cutoff_summary` run (`377,999` raw rows, `2022–2026`) and the earlier `0005` baseline (`277,424` rows, `2022–2025`):
-
-- **PR #2 Pre-Aggregated Summary (`0006_branch_cutoff_summary`, `377,999` → `197,286` rows):** Q1 (`GOPENS`, `years=[2026, 2025]`) dropped from `57.26 ms` to **`17.24 ms`** p50 (`p95: 19.65 ms`, **3.3× faster**); Q2 full wildcard (`category=All`) dropped from `1,316.72 ms` to **`584.40 ms`** p50 (`p95: 660.02 ms`, **2.3× faster**) with exact top-10 `branch_code` parity and a `MAX_EXECUTION_TIME(3000)` guard.
-- **Earlier `0005` Baseline (`277,424` rows, `2022–2025`):** `/recommender/` (`GOPENS`, `Pune Division`) ran in **`19.08 ms`** vs `122.93 ms` unindexed (**6.4× faster**); `/trends/` ran in **`2.39 ms`** vs `96.20 ms` (**40.3× faster**); 25-client concurrent async load hit `181.4 req/s` (`/catalog/filters`), `94.0–95.7 req/s` (`/recommender/`), and `125.8 req/s` (`/trends/`) with `0.0%` errors.
-- **Frontend JS Bundle Reduction:** Replacing `recharts` (`38` npm packages) with the custom accessible SVG `<CutoffLineChart />` dropped gzipped JS from **`228.65 kB`** (`783.55 kB` raw) to **`117.37 kB`** (`379.76 kB` raw, and **`124.37 kB`** gzipped / `409.35 kB` raw after adding Side-by-Side Comparison, Seat Level filtering, mixed-level badges, Search/Sort/Type filters, and Quick-Jump reordering).
-
----
-
-## Architecture
-
-CoRe is a feature-first modular monolith:
-- **Backend (`backend/app/`):** `core/` (config, security, LRU rate limiter, structured JSON logging, global error handlers), `infrastructure/database/` (declarative `Base`, lifespan `DatabaseManager`, Alembic `model_registry`), and `modules/<feature>/` (`models`, `schemas`, `router`, `service`, `repository` for `auth`, `catalog`, `recommendations`, `trends`, `saved_lists`, `ai_search`).
-- **ETL (`etl/`):** Synchronous `mysql-connector-python` pipeline (`extract` → `transform` → `validate` → `load`). Never executes DDL; rebuilds `branch_cutoff_summary` transactionally after upserting `admission_cutoffs`.
-- **Frontend (`frontend/src/`):** React 19 + TypeScript + Vite SPA with TanStack Query v5, explicit `level` filtering, mixed-level honesty badges, custom SVG charts, and local-first Option Form sync.
+## System Architecture
 
 ```mermaid
 flowchart LR
-    subgraph ETL["Batch ETL Pipeline (python -m etl)"]
-        PDFs["CAP Cutoff PDFs"] --> Extract["etl/extract.py\nPoppler pdftotext -layout"]
-        Extract --> Transform["etl/transform.py\nZero-pad + Division Map"]
-        Transform --> Validate["etl/validate.py\nFail-closed Decimal Gate"]
-        Validate --> Load["etl/load.py\nUpsert + Summary Rebuild"]
+    subgraph ETL["Batch ETL (python -m etl)"]
+        PDFs["CAP Cutoff PDFs"] --> Pipeline["extract → transform → validate → load\nPoppler pdftotext -layout · Decimal Gate"]
     end
 
     subgraph AWS["AWS Production Backend (ap-south-1)"]
-        ECS["Amazon ECS Express Mode (Fargate)\nFastAPI + Async SQLAlchemy (asyncmy)\nAmazon ECR Image + Secrets Manager"]
-        RDS[("Amazon RDS for MySQL 8.0\ndb.t4g.micro · TLS Verified\nAlembic Migrations 0001–0006")]
+        ECS["Amazon ECS Express Mode (Fargate)\nFastAPI · SQLAlchemy Async (asyncmy)\nAmazon ECR + Secrets Manager"]
+        RDS[("Amazon RDS for MySQL 8.0\nadmission_cutoffs + branch_cutoff_summary\nTLS Verified · Alembic 0001–0006")]
         ECS <-->|"mysql+asyncmy:// (TLS)"| RDS
     end
 
-    subgraph Edge["Client SPA (Vercel)"]
-        SPA["React 19 + TypeScript + Vite\nTanStack Query · Custom SVG Charts · @dnd-kit\nCompare Drawer · Local Shortlist + Account Sync"]
-    end
+    Groq["Groq Chat Completions\n(Optional Structured Parser)"]
+    SPA["React 19 + TypeScript + Vite\nVercel · TanStack Query · Custom SVG Charts"]
 
-    Load -->|"mysql-connector-python"| RDS
+    Pipeline -->|"mysql-connector-python"| RDS
     SPA <-->|"HTTPS / JSON + Bearer JWT"| ECS
+    ECS -.->|"POST /ai/parse-query (httpx)"| Groq
 ```
 
 ---
 
-## Engineering Highlights
+## How It's Built (Technical Overview)
 
-1. **Layout-Aware Fail-Closed PDF ETL (`etl/`):** Runs single-pass Poppler `pdftotext -layout` (rejecting misaligned Xpdf builds), merges wrapped category headers (including numeric suffixes like `1S`/`2S`) by character coordinate, aligns values 1-to-1 by absolute column center, resets state across college headers, resolves college/branch metadata from the latest `(year, round)` row with deterministic `"Autonomous"`-first status tie-breaking (`prepare_records()`), validates every row against `Decimal` bounds before touching MySQL, upserts in 2,000-row chunks, rebuilds `branch_cutoff_summary`, and runs `ANALYZE TABLE`.
-2. **Schema & Query Design (`backend/app/modules/`):** Stores cutoffs as `DECIMAL(10, 7)` in `admission_cutoffs` (indexed for `/trends/`) and serves `/recommender/` and `/catalog/filters` from the pre-aggregated `branch_cutoff_summary` table (`0006_branch_cutoff_summary`) with explicit `level` filtering, `levels: list[str]` reporting (so mixed seat pools are never hidden), loop-safe double-checked cache locks, single-query `COUNT(*) OVER()` pagination, and `MAX_EXECUTION_TIME(3000)` protection.
-3. **Local-First Option Form & Concurrency-Safe Sync:** Unauthenticated drafts persist in `localStorage` (`core_local_shortlist_v1`) with an in-memory fallback; signing in enables `/saved-lists/` sync with idempotent priority-ordered draft import, parent-row `SELECT ... FOR UPDATE` locking on `users` to serialize account mutations, and single-statement `UPDATE ... CASE` bulk reordering.
-4. **Natural-Language Search Parsing (`ai_search/`):** Adds a single-turn `POST /ai/parse-query` parser using `httpx` against Groq's OpenAI-compatible Chat Completions endpoint (ordered model fallback `openai/gpt-oss-20b` → `openai/gpt-oss-120b` → `qwen/qwen3.8-27b`, strict JSON schema, `<= 750`-token system prompt, process-local LRU TTL cache, and per-minute + daily IP limits). Every parsed value is deterministically grounded against live `/catalog/filters` allowlists before driving multi-category/multi-branch `GET /recommender/` queries, and an offline rule-based parser handles missing keys or upstream rate limits. Evaluate locally via `uv run python scripts/eval_ai_parser.py --mode basic` (or `--mode groq --limit 10` with `CORE_GROQ_API_KEY`).
-5. **Security Hardening:** Offloads `Argon2id` verification via `asyncio.to_thread`, equalizes unknown-username login latency with a precomputed dummy hash, enforces strict `HS256` JWT claims (`iss`, `aud`, `exp`, `type`), bounds in-memory rate limiting with a 10,000-key LRU sliding window + CIDR/proxy-hop extraction, and runs a multi-stage non-root [`Dockerfile`](Dockerfile).
-6. **Intentional Trade-offs:** Uses dual MySQL drivers (`asyncmy` for FastAPI, `mysql-connector-python` for batch ETL) to avoid event-loop blocking; keeps rate-limiting and 600s filter caches process-local (recommended behind AWS WAF for multi-task ECS scaling); and denormalizes `college_code`, `college_name`, and `branch_name` on `saved_list_items` so `GET /saved-lists/` executes as a single-table read.
+- **Layout-aware PDF ETL (`etl/`):** Extracts tabular text with Poppler `pdftotext -layout`, merges wrapped category headers, aligns values by character column center, preserves leading-zero DTE codes, runs fail-closed `Decimal` validation before database writes, resolves college/branch metadata from the latest `(year, round)` row with deterministic `"Autonomous"`-first tie-breaking, upserts in chunks, rebuilds `branch_cutoff_summary` transactionally, and runs `ANALYZE TABLE`.
+- **Feature-first modular monolith (`backend/app/`):** Organized into `core/`, `infrastructure/database/`, and `modules/` (`auth`, `catalog`, `recommendations`, `trends`, `saved_lists`, `ai_search`) with `router → service → repository` boundaries. Uses `asyncmy` for FastAPI request handling and `mysql-connector-python` exclusively for batch ETL.
+- **Exact precision & bounded queries:** Stores percentiles as `DECIMAL(10, 7)`, serves eligibility lists and active filter options from `branch_cutoff_summary` (with explicit `level` filtering and `levels: list[str]` reporting), paginates via `COUNT(*) OVER()`, and applies `MAX_EXECUTION_TIME(3000)` query guards.
+- **Grounded AI parsing (no RAG, no text-to-SQL):** `POST /ai/parse-query` uses direct `httpx` calls without heavy LLM SDKs. Cutoff eligibility is always computed deterministically in SQL; the model only extracts candidate filter terms that `resolver.py` validates against the live catalog allowlist.
+- **Auth & security hygiene:** Hashes passwords with `Argon2id` (`pwdlib`) offloaded via `asyncio.to_thread`, equalizes unknown-username login checks with a precomputed dummy hash, enforces strict `HS256` JWT claims (`iss`, `aud`, `exp`, `type`), serializes saved-list mutations with `SELECT ... FOR UPDATE` on `users`, uses a bounded LRU sliding-window rate limiter with trusted proxy hop parsing, verifies TLS certificates on RDS in production, ships a non-root multi-stage Docker image, and escapes CSV formula prefixes on export.
+- **Zero-dependency accessible charting:** `<CutoffLineChart />` renders responsive SVG curves with distinct strokes, dash patterns, point markers (`circle`, `square`, `diamond`), keyboard focus, and pointer tooltips without external charting dependencies.
 
 ---
 
@@ -117,15 +106,17 @@ flowchart LR
 | Layer | Technologies |
 |---|---|
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query v5, Custom Accessible SVG Charts, `@dnd-kit`, Vitest, Vercel |
-| **Backend API** | FastAPI, Pydantic v2, SQLAlchemy 2.x (`asyncio` + `asyncmy`), Alembic, `pwdlib[argon2]`, `PyJWT[crypto]` |
+| **Backend API** | FastAPI, Pydantic v2, SQLAlchemy 2.x (`asyncio` + `asyncmy`), Alembic, `httpx`, `pwdlib[argon2]`, `PyJWT[crypto]` |
 | **Database & ETL** | MySQL 8.0, Python 3.12 (`python -m etl`), Poppler `pdftotext`, `mysql-connector-python` |
-| **Cloud & CI** | Amazon ECS Express Mode (Fargate), Amazon ECR, Amazon RDS, AWS Secrets Manager, Docker, GitHub Actions (`ruff`, `pyright`, `pytest`) |
+| **Cloud & CI/CD** | Amazon ECS Express Mode (Fargate), Amazon ECR, Amazon RDS, AWS Secrets Manager, Docker, GitHub Actions (`ruff`, `pyright`, `pytest`, `vitest`) |
 
 ---
 
-## Quick Start (1 Command)
+## Quick Start
 
-Run the full stack locally with Docker Compose—MySQL 8.0 starts, Alembic applies migrations `0001–0006`, and `etl` seeds [`data/sample_cutoffs.csv`](data/sample_cutoffs.csv) (276 representative Stage I cutoffs across 12 Maharashtra colleges and all 6 divisions):
+### Docker Compose (Recommended)
+
+Starts MySQL 8.0, applies Alembic migrations `0001–0006`, loads [`data/sample_cutoffs.csv`](data/sample_cutoffs.csv) (`276` Stage I rows across `12` colleges and `6` divisions), and runs both backend and frontend. `CORE_GROQ_API_KEY` is optional—without it, Smart Search falls back cleanly to deterministic matching.
 
 ```powershell
 git clone https://github.com/Pranav-Pardeshii/CoRe.git
@@ -136,7 +127,7 @@ docker compose up --build
 - **Frontend:** [http://localhost:5173](http://localhost:5173)
 - **Interactive API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 
-### Manual Local Development (Without Docker)
+### Manual Local Development (PowerShell)
 
 ```powershell
 uv sync --all-groups
@@ -147,13 +138,21 @@ uv run --group etl python -m etl load --csv-path data/sample_cutoffs.csv
 uv run uvicorn backend.main:create_app --factory --reload
 ```
 
-In a second terminal (`Set-Location frontend; npm ci; npm run dev`). On Linux/macOS, use `cp` and `cd` instead of `Copy-Item` and `Set-Location`. See **[Deployment Guide](docs/DEPLOYMENT.md)** for the full environment variables reference, AWS ECS/RDS setup, and Vercel configuration.
+In a second terminal:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+On Linux/macOS, use `cp` and `cd` instead of `Copy-Item` and `Set-Location`. See [Deployment Guide](docs/DEPLOYMENT.md) for the full environment variables reference, AWS ECS/RDS setup, and Vercel configuration.
 
 ---
 
 ## Documentation & License
 
-- [Agent Conventions](AGENTS.md) · [Architecture Decisions (ADRs)](docs/DECISIONS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Deployment & Env Vars](docs/DEPLOYMENT.md)
-- [Frontend Design System](frontend/DESIGN.md) (UI/CSS reference only) · Live interactive API contract at `/docs` (non-production)
+- [Architecture Decisions](docs/DECISIONS.md) · [Deployment Guide](docs/DEPLOYMENT.md) · [Frontend Design System](frontend/DESIGN.md)
+- Live interactive API contract at `/docs` (non-production)
 
 Licensed under the [MIT License](LICENSE).
