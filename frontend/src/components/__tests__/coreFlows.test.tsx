@@ -710,9 +710,9 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
 
     fireEvent.click(screen.getByRole("button", { name: /Engineering Branch/i }));
     expect(screen.getByRole("option", { name: "5G" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "All Branches" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Aeronautical Engineering" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Computer Engineering" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Clear$/i })).toBeInTheDocument();
 
     expect(screen.getByRole("option", { name: "Highest Max Cutoff" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Highest Min Cutoff" })).toBeInTheDocument();
@@ -1465,6 +1465,307 @@ describe("Custom SVG CutoffLineChart, CompareDrawer & SearchableSelect keyboard 
     // Zero banned jargon anywhere in rendered output
     expect(container.textContent ?? "").not.toMatch(
       /\b(FastAPI|API|backend|server|MySQL|database|SQL|JSON|JWT|token|endpoint|ECS|AWS|401|404|500|502|503)\b/i,
+    );
+  });
+
+  it("supports real multi-select for Seat Category & Engineering Branch, canonical submission, and suppresses 'All' warning", () => {
+    const onApply = vi.fn();
+    render(
+      <FilterBar
+        catalog={{
+          categories: ["GOPENS", "GVJH", "GVJS", "LOBCH"],
+          branches: ["Mechanical Engineering", "Civil Engineering", "Computer Engineering"],
+          divisions: ["Pune Division"],
+          years: [2026, 2025],
+          levels: ["SL"],
+          institute_types: ["Autonomous"],
+        }}
+        catalogLoading={false}
+        catalogError={null}
+        onRetryCatalog={vi.fn()}
+        activeFilters={{
+          percentileText: "99",
+          percentile: 99,
+          category: "All",
+          categories: [],
+          branch: "All",
+          branches: [],
+          division: "All",
+          level: "All",
+          search: "",
+          instituteType: "All",
+          sortBy: "max_cutoff_desc",
+          page: 1,
+          pageSize: 10,
+        }}
+        onApplyFilters={onApply}
+      />,
+    );
+
+    // 0 selected initially shows advisory note and "All Categories" / "All Branches"
+    expect(screen.getByText(/mixes General, Reserved/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Seat Category/i })).toHaveTextContent(
+      "All Categories",
+    );
+    expect(screen.getByRole("button", { name: /Engineering Branch/i })).toHaveTextContent(
+      "All Branches",
+    );
+
+    // Select 2 categories while keeping dropdown open
+    fireEvent.click(screen.getByRole("button", { name: /Seat Category/i }));
+    const catList = screen.getByRole("listbox", { name: /Seat Category/i });
+    fireEvent.click(within(catList).getByRole("button", { name: /GVJH/i }));
+    expect(screen.getByRole("listbox", { name: /Seat Category/i })).toBeInTheDocument();
+    fireEvent.click(within(catList).getByRole("button", { name: /GVJS/i }));
+    expect(within(catList.parentElement!).getByText("2 / 10 selected")).toBeInTheDocument();
+    expect(screen.queryByText(/mixes General, Reserved/i)).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText(/Search Seat Category/i), { key: "Escape" });
+
+    // Select 2 branches via click and Space key
+    fireEvent.click(screen.getByRole("button", { name: /Engineering Branch/i }));
+    const brList = screen.getByRole("listbox", { name: /Engineering Branch/i });
+    fireEvent.click(within(brList).getByRole("button", { name: /Mechanical Engineering/i }));
+    const civilBtn = within(brList).getByRole("button", { name: /Civil Engineering/i });
+    fireEvent.keyDown(civilBtn, { key: " " });
+    expect(screen.getByRole("button", { name: /Seat Category/i })).toHaveTextContent("2 selected");
+    expect(screen.getByRole("button", { name: /Engineering Branch/i })).toHaveTextContent(
+      "2 selected",
+    );
+    fireEvent.keyDown(civilBtn, { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: /Find Colleges/i }));
+    expect(onApply).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        category: "All",
+        categories: ["GVJH", "GVJS"],
+        branch: "All",
+        branches: ["Mechanical Engineering", "Civil Engineering"],
+      }),
+    );
+
+    // Unchecking down to 1 submits singular category/branch with empty multi arrays
+    fireEvent.click(screen.getByRole("button", { name: /Seat Category/i }));
+    fireEvent.click(
+      within(screen.getByRole("listbox", { name: /Seat Category/i })).getByRole("button", {
+        name: /GVJS/i,
+      }),
+    );
+    fireEvent.keyDown(screen.getByLabelText(/Search Seat Category/i), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: /Engineering Branch/i }));
+    fireEvent.click(
+      within(screen.getByRole("listbox", { name: /Engineering Branch/i })).getByRole("button", {
+        name: /Civil Engineering/i,
+      }),
+    );
+    fireEvent.keyDown(screen.getByLabelText(/Search Engineering Branch/i), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: /Find Colleges/i }));
+    expect(onApply).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        category: "GVJH",
+        categories: [],
+        branch: "Mechanical Engineering",
+        branches: [],
+      }),
+    );
+  });
+
+  it("enforces max 10 selected cap and resets to All on Clear", () => {
+    const twelveBranches = Array.from({ length: 12 }, (_, idx) => `Branch ${idx + 1}`);
+    const onApply = vi.fn();
+
+    render(
+      <FilterBar
+        catalog={{
+          categories: ["GOPENS"],
+          branches: twelveBranches,
+          divisions: ["Pune Division"],
+          years: [2026],
+          levels: ["SL"],
+          institute_types: ["Autonomous"],
+        }}
+        catalogLoading={false}
+        catalogError={null}
+        onRetryCatalog={vi.fn()}
+        activeFilters={{
+          percentileText: "95",
+          percentile: 95,
+          category: "GOPENS",
+          categories: [],
+          branch: "All",
+          branches: [],
+          division: "All",
+          level: "All",
+          search: "",
+          instituteType: "All",
+          sortBy: "max_cutoff_desc",
+          page: 1,
+          pageSize: 10,
+        }}
+        onApplyFilters={onApply}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Engineering Branch/i }));
+    const list = screen.getByRole("listbox", { name: /Engineering Branch/i });
+    for (let i = 1; i <= 10; i++) {
+      fireEvent.click(within(list).getByRole("button", { name: `Branch ${i}` }));
+    }
+
+    expect(screen.getByText("10 / 10 selected")).toBeInTheDocument();
+    expect(screen.getByText("Max 10 selected")).toBeInTheDocument();
+    const eleventh = within(list).getByRole("button", { name: "Branch 11" });
+    expect(eleventh).toBeDisabled();
+    fireEvent.click(eleventh);
+    expect(screen.getByText("10 / 10 selected")).toBeInTheDocument();
+
+    // Clear resets to All
+    fireEvent.click(screen.getByRole("button", { name: /^Clear$/i }));
+    expect(screen.getByText("0 / 10 selected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Engineering Branch/i })).toHaveTextContent(
+      "All Branches",
+    );
+    expect(within(list).getByRole("button", { name: "Branch 11" })).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Find Colleges/i }));
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        branch: "All",
+        branches: [],
+      }),
+    );
+  });
+
+  it("syncs multi-branch chip removal with FilterBar checkboxes and renders monochrome clarification strip & nowrap action buttons", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "?percentile=99&category=All&categories=GVJH&categories=GVJS&branches=Mechanical+Engineering&branches=Civil+Engineering",
+    );
+
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (url.includes("/catalog/filters")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              categories: ["GOPENS", "GVJH", "GVJS"],
+              branches: ["Mechanical Engineering", "Civil Engineering", "Electrical Engineering"],
+              divisions: ["Pune Division"],
+              years: [2026, 2025],
+              levels: ["SL"],
+              institute_types: ["Autonomous"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/ai/parse-query") && method === "POST") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              parsed: {
+                percentile: 99,
+                categories: ["GVJH", "GVJS"],
+                branches: ["Mechanical Engineering", "Civil Engineering"],
+                division: null,
+                level: null,
+                institute_type: "Autonomous",
+                search: null,
+                sort_by: "max_cutoff_desc",
+              },
+              clarifications: ["Included VJ seats; if you also want NT1/NT2/NT3, adjust filters."],
+              source: "ai",
+              raw_matched_fields: ["percentile", "categories", "branches", "institute_type"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/recommender/")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              count: 1,
+              eligible_colleges: [
+                {
+                  college: "COEP Technological University",
+                  college_code: "16006",
+                  branch: "Mechanical Engineering",
+                  branch_code: "1600661210",
+                  division: "Pune Division",
+                  status: "University Autonomous",
+                  min_cutoff: 97.2,
+                  max_cutoff: 98.5,
+                  levels: ["SL"],
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    // Wait for row and assert desktop table action buttons never wrap
+    await waitFor(() => {
+      expect(screen.getAllByText("COEP Technological University").length).toBeGreaterThan(0);
+    });
+    const desktopTable = screen.getByRole("table");
+    for (const label of [/^Compare$/i, /^Cutoff History$/i, /^Save$/i]) {
+      const btn = within(desktopTable).getByRole("button", { name: label });
+      expect(btn.className).toContain("whitespace-nowrap");
+      expect(btn.className).toContain("shrink-0");
+    }
+
+    // Trigger Smart Search to display clarification banner and assert monochrome styling
+    fireEvent.change(screen.getByRole("textbox", { name: /Smart Search/i }), {
+      target: { value: "99 percentile vjnt mechanical or civil autonomous" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    const noteEl = await screen.findByText(/Included VJ seats/i);
+    const banner = noteEl.closest('[role="status"]')!;
+    expect(banner.className).toContain("bg-recessed");
+    expect(banner.className).toContain("border-l-ink");
+    expect(banner.className).toContain("text-ink-secondary");
+    expect(banner.className).not.toContain("bg-competitive-tint");
+    expect(banner.className).not.toContain("text-competitive");
+
+    // Expand Edit filters, verify Civil is checked, then remove Civil chip and verify unchecked
+    fireEvent.click(screen.getByRole("button", { name: /Edit filters/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Engineering Branch/i }));
+    const civilOpt = within(
+      screen.getByRole("listbox", { name: /Engineering Branch/i }),
+    ).getByRole("option", { name: /Civil Engineering/i });
+    expect(civilOpt).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: /Remove Civil Engineering filter/i }));
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole("listbox", { name: /Engineering Branch/i })).getByRole("option", {
+          name: /Civil Engineering/i,
+        }),
+      ).toHaveAttribute("aria-selected", "false");
+    });
+    expect(
+      within(screen.getByRole("listbox", { name: /Engineering Branch/i })).getByRole("option", {
+        name: /Mechanical Engineering/i,
+      }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /Engineering Branch/i })).toHaveTextContent(
+      "Mechanical Engineering",
     );
   });
 });
